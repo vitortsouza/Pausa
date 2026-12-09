@@ -74,7 +74,7 @@ const state = {
     {id:'stretch',emoji:'🧘',title:'Alongar',msg:'Levante-se, estique braços, pescoço e costas.',interval:90,enabled:true,sound:true,vibrate:true,remaining:83*60},
   ],
   pomo:{phase:'Foco',running:false,left:25*60,cycle:1},
-  settings:{theme:0,icon:0,quiet:true,qFrom:22,qTo:7,sound:true,vibrate:true,workerUrl:'https://pausa-sync.sky-rel-9ae.workers.dev',token:null},
+  settings:{theme:0,icon:0,quiet:true,qFrom:22,qTo:7,sound:true,vibrate:true,workerUrl:'',token:null},
   todayDone:3,
 };
 
@@ -120,7 +120,10 @@ function render(){
       <div class="setting"><div><div class="label">Horário silencioso (${state.settings.qFrom}h–${state.settings.qTo}h)</div></div><div class="switch ${state.settings.quiet?'on':''}" onclick="tog('quiet')"></div></div>
       <div class="section">Aparência</div>
       <div class="setting"><div><div class="label">Tema</div></div><div class="chips">${[0,1,2].map(m=>`<button class="chip ${state.settings.theme===m?'sel':''}" onclick="setTheme(${m})">${['Sistema','Claro','Escuro'][m]}</button>`).join('')}</div></div>
-      <div class="setting"><div><div class="label">Ícone do app</div></div><div class="chips">${[0,1,2,3,4,5].map(i=>`<button class="chip ${state.settings.icon===i?'sel':''}" onclick="setIcon(${i})">Opção ${i+1}</button>`).join('')}</div></div>
+      <div class="setting" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div class="label">Ícone do app</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%">${[0,1,2,3,4,5].map(i=>`<button class="chip ${state.settings.icon===i?'sel':''}" style="width:100%" onclick="setIcon(${i})">Opção ${i+1}</button>`).join('')}</div>
+      </div>
       <div class="section">Sincronização na nuvem</div>
       <input class="field" value="${state.settings.workerUrl}" onchange="state.settings.workerUrl=this.value" placeholder="URL do Worker"/>
       <input class="field" placeholder="Email"/>

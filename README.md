@@ -5,7 +5,7 @@ Demonstração web do app Android Pausaí (lembretes de saúde: olhos, água, al
 Abra `index.html` no navegador ou publique no GitHub Pages.
 
 ## Demo online
-https://github.com/sky-rel/pausa (GitHub Pages)
+https://vitortsouza.github.io/Pausa/
 
 ## Funcionalidades demonstradas
 - Lembretes com contagem regressiva
