@@ -187,9 +187,9 @@ fun SettingsScreen(
                 }) { Text("Entrar") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncUpload() } }) { Text("Enviar backup") }
-                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncDownload() } }) { Text("Baixar backup") }
-                OutlinedButton(onClick = { scope.launch { viewModel.syncLogout(); syncMessage = "Desconectado" } }) { Text("Sair") }
+                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncUpload() } }, modifier = Modifier.weight(1f)) { Text("Enviar") }
+                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncDownload() } }, modifier = Modifier.weight(1f)) { Text("Baixar") }
+                OutlinedButton(onClick = { scope.launch { viewModel.syncLogout(); syncMessage = "Desconectado" } }, modifier = Modifier.weight(1f)) { Text("Sair") }
             }
             syncMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             Text("Token: ${if (settings.syncToken != null) "conectado" else "desconectado"}", style = MaterialTheme.typography.bodySmall)
