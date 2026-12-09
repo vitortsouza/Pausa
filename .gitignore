@@ -1,0 +1,19 @@
+# Build
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+# Android
+*.apk
+*.aab
+*.iml
+.idea/
+.DS_Store
+# Node / web
+node_modules/
+dist/
+# Freebuff
+.freebuff/
+# Secrets
+.env
+.env.*
