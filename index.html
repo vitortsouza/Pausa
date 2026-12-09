@@ -1,12 +1,163 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pausaí – Lembretes de saúde para Android</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pausaí – Lembretes de saúde para Android</title>
+<style>
+  :root { --bg:#0F172A; --card:#1E293B; --accent:#10B981; --sky:#0EA5E9; --text:#F1F5F9; --muted:#94A3B8; --border:#334155; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0B1120; color:var(--text); display:flex; justify-content:center; padding:24px 12px; min-height:100vh; }
+  .phone { width:360px; max-width:100%; background:var(--bg); border-radius:28px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.5); display:flex; flex-direction:column; height:720px; }
+  .status { padding:10px 16px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+  .titlebar { padding:8px 16px 12px; }
+  .titlebar h1 { font-size:20px; font-weight:700; }
+  .titlebar p { font-size:12px; color:var(--muted); }
+  .content { flex:1; overflow:auto; padding:12px; }
+  .card { background:var(--card); border-radius:16px; padding:14px; margin-bottom:12px; display:flex; gap:12px; align-items:center; }
+  .ring { width:44px; height:44px; border-radius:50%; border:4px solid #334155; position:relative; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+  .ring.fill { border-color:var(--accent); }
+  .cardinfo { flex:1; }
+  .cardinfo .t { font-weight:600; font-size:14px; }
+  .cardinfo .s { font-size:12px; color:var(--muted); margin-top:2px; }
+  .switch { width:40px; height:22px; background:#334155; border-radius:11px; position:relative; cursor:pointer; }
+  .switch.on { background:var(--accent); }
+  .switch::after { content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; background:#fff; border-radius:50%; transition:left .2s; }
+  .switch.on::after { left:20px; }
+  .fab { position:absolute; right:20px; bottom:70px; width:52px; height:52px; border-radius:50%; background:var(--accent); color:#fff; font-size:26px; border:none; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.4); }
+  .nav { display:flex; background:#0B1120; border-top:1px solid var(--border); }
+  .nav button { flex:1; padding:10px; background:none; border:none; color:var(--muted); font-size:11px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .nav button.active { color:var(--accent); }
+  .nav button .ic { font-size:18px; }
+  .pomo { text-align:center; padding:24px 12px; }
+  .pomo .timer { font-size:64px; font-weight:700; font-variant-numeric:tabular-nums; margin:16px 0; }
+  .pomo .phase { color:var(--accent); font-weight:600; }
+  .btn { background:var(--accent); color:#fff; border:none; padding:10px 20px; border-radius:10px; cursor:pointer; font-weight:600; margin:4px; }
+  .btn.ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .setting { background:var(--card); border-radius:12px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+  .setting .label { font-size:14px; }
+  .setting .sub { font-size:11px; color:var(--muted); margin-top:2px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .chip { padding:6px 12px; border-radius:16px; background:#334155; border:none; color:var(--text); cursor:pointer; font-size:12px; }
+  .chip.sel { background:var(--accent); }
+  .field { width:100%; padding:8px 10px; background:#0B1120; border:1px solid var(--border); border-radius:8px; color:var(--text); margin-top:4px; }
+  .section { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin:12px 0 6px; font-weight:600; }
+  .demo-badge { position:absolute; top:12px; right:12px; background:#F59E0B; color:#000; font-size:10px; font-weight:700; padding:4px 8px; border-radius:6px; }
+  .wrap { position:relative; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="demo-badge">DEMO WEB</span>
+  <div class="phone" id="phone">
+    <div class="status"><span>09:41</span><span>●●● WiFi 🔋</span></div>
+    <div class="titlebar" id="titlebar"></div>
+    <div class="content" id="content"></div>
+    <button class="fab hidden" id="fab">+</button>
+    <nav class="nav">
+      <button data-tab="home" class="active"><span class="ic">🏠</span>Início</button>
+      <button data-tab="pomo"><span class="ic">⏱</span>Pomodoro</button>
+      <button data-tab="settings"><span class="ic">⚙️</span>Ajustes</button>
+      <button data-tab="history"><span class="ic">📊</span>Histórico</button>
+    </nav>
+  </div>
+</div>
+
+<script>
+const state = {
+  tab:'home',
+  allPaused:false,
+  reminders:[
+    {id:'eyes',emoji:'👀',title:'Descansar os olhos',msg:'Olhe para algo a 6 metros por 20 segundos.',interval:20,enabled:true,sound:true,vibrate:true,remaining:12*60},
+    {id:'water',emoji:'💧',title:'Beber água',msg:'Hora de tomar um copo de água.',interval:60,enabled:true,sound:true,vibrate:true,remaining:47*60},
+    {id:'stretch',emoji:'🧘',title:'Alongar',msg:'Levante-se, estique braços, pescoço e costas.',interval:90,enabled:true,sound:true,vibrate:true,remaining:83*60},
+  ],
+  pomo:{phase:'Foco',running:false,left:25*60,cycle:1},
+  settings:{theme:0,icon:0,quiet:true,qFrom:22,qTo:7,sound:true,vibrate:true,workerUrl:'https://pausa-sync.sky-rel-9ae.workers.dev',token:null},
+  todayDone:3,
+};
+
+function fmt(m){ if(m<60) return m+' min'; if(m%60===0) return (m/60)+'h'; return Math.floor(m/60)+'h'+(m%60); }
+function fmtCd(s){ const m=Math.floor(s/60); const sec=s%60; return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0'); }
+
+function render(){
+  const tb=document.getElementById('titlebar');
+  const ct=document.getElementById('content');
+  const fab=document.getElementById('fab');
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===state.tab));
+  if(state.tab==='home'){
+    tb.innerHTML='<h1>Pausa</h1><p>'+state.todayDone+' pausas concluídas hoje</p>';
+    fab.classList.remove('hidden');
+    ct.innerHTML = state.reminders.map(r=>`
+      <div class="card">
+        <div class="ring ${r.enabled&&!state.allPaused?'fill':''}">${r.emoji}</div>
+        <div class="cardinfo">
+          <div class="t">${r.title}</div>
+          <div class="s">${state.allPaused?'Tudo pausado':(!r.enabled?'Desativado · a cada '+fmt(r.interval):'Em '+fmtCd(r.remaining)+' · a cada '+fmt(r.interval))}</div>
+        </div>
+        <div class="switch ${r.enabled?'on':''}" data-id="${r.id}"></div>
+      </div>`).join('') + `<button class="btn ghost" style="width:100%" onclick="toggleAll()">${state.allPaused?'Retomar tudo':'Pausar tudo'}</button>`;
+    ct.querySelectorAll('.switch').forEach(el=>el.onclick=()=>toggleReminder(el.dataset.id));
+  } else if(state.tab==='pomo'){
+    tb.innerHTML='<h1>Pomodoro</h1><p>Foco e pausas</p>';
+    fab.classList.add('hidden');
+    ct.innerHTML=`
+      <div class="pomo">
+        <div class="phase">${state.pomo.phase}</div>
+        <div class="timer">${fmtCd(state.pomo.left)}</div>
+        <div style="color:var(--muted);font-size:12px;margin-bottom:12px">Ciclo ${state.pomo.cycle}</div>
+        <button class="btn" onclick="pomoToggle()">${state.pomo.running?'Pausar':'Iniciar'}</button>
+        <button class="btn ghost" onclick="pomoReset()">Reiniciar</button>
+      </div>`;
+  } else if(state.tab==='settings'){
+    tb.innerHTML='<h1>Ajustes</h1><p>Preferências e sincronização</p>';
+    fab.classList.add('hidden');
+    ct.innerHTML=`
+      <div class="section">Notificações</div>
+      <div class="setting"><div><div class="label">Som nas notificações</div></div><div class="switch ${state.settings.sound?'on':''}" onclick="tog('sound')"></div></div>
+      <div class="setting"><div><div class="label">Vibração</div></div><div class="switch ${state.settings.vibrate?'on':''}" onclick="tog('vibrate')"></div></div>
+      <div class="setting"><div><div class="label">Horário silencioso (${state.settings.qFrom}h–${state.settings.qTo}h)</div></div><div class="switch ${state.settings.quiet?'on':''}" onclick="tog('quiet')"></div></div>
+      <div class="section">Aparência</div>
+      <div class="setting"><div><div class="label">Tema</div></div><div class="chips">${[0,1,2].map(m=>`<button class="chip ${state.settings.theme===m?'sel':''}" onclick="setTheme(${m})">${['Sistema','Claro','Escuro'][m]}</button>`).join('')}</div></div>
+      <div class="setting"><div><div class="label">Ícone do app</div></div><div class="chips">${[0,1,2,3,4,5].map(i=>`<button class="chip ${state.settings.icon===i?'sel':''}" onclick="setIcon(${i})">Opção ${i+1}</button>`).join('')}</div></div>
+      <div class="section">Sincronização na nuvem</div>
+      <input class="field" value="${state.settings.workerUrl}" onchange="state.settings.workerUrl=this.value" placeholder="URL do Worker"/>
+      <input class="field" placeholder="Email"/>
+      <input class="field" type="password" placeholder="Senha"/>
+      <div class="chips" style="margin-top:8px">
+        <button class="chip">Criar conta</button><button class="chip">Entrar</button>
+        <button class="chip">Enviar backup</button><button class="chip">Baixar backup</button>
+        <button class="chip">Sair</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px">Token: ${state.settings.token?'conectado':'desconectado'}</div>
+      <div class="section">Backup local</div>
+      <button class="btn ghost" style="width:100%">Exportar backup (JSON)</button>
+      <button class="btn ghost" style="width:100%;margin-top:6px">Importar backup (JSON)</button>`;
+  } else if(state.tab==='history'){
+    tb.innerHTML='<h1>Histórico</h1><p>Últimos 7 dias</p>';
+    fab.classList.add('hidden');
+    const days=[{l:'SEG',c:4},{l:'TER',c:6},{l:'QUA',c:3},{l:'QUI',c:7},{l:'SEX',c:5},{l:'SAB',c:2},{l:'DOM',c:3}];
+    const mx=Math.max(...days.map(d=>d.c));
+    ct.innerHTML=`<div style="display:flex;align-items:flex-end;gap:8px;height:200px;padding:12px">
+      ${days.map(d=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+        <div style="width:100%;background:var(--accent);height:${160*d.c/mx}px;border-radius:6px 6px 0 0"></div>
+        <span style="font-size:10px;color:var(--muted)">${d.l}</span>
+        <span style="font-size:10px">${d.c}</span>
+      </div>`).join('')}
+    </div>`;
+  }
+}
+function toggleReminder(id){ const r=state.reminders.find(x=>x.id===id); if(r) r.enabled=!r.enabled; render(); }
+function toggleAll(){ state.allPaused=!state.allPaused; render(); }
+function tog(k){ state.settings[k]=!state.settings[k]; render(); }
+function setTheme(m){ state.settings.theme=m; render(); }
+function setIcon(i){ state.settings.icon=i; render(); }
+function pomoToggle(){ state.pomo.running=!state.pomo.running; render(); }
+function pomoReset(){ state.pomo.left=25*60; state.pomo.running=false; render(); }
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;render();});
+setInterval(()=>{ if(state.tab==='home') state.reminders.forEach(r=>{if(r.enabled&&!state.allPaused&&r.remaining>0) r.remaining--;}); if(state.pomo.running&&state.pomo.left>0) state.pomo.left--; render(); },1000);
+render();
+</script>
+</body>
 </html>

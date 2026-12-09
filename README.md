@@ -1,19 +1,15 @@
-# Pausaí — Lembretes de saúde para Android
+# Pausaí
 
-App leve de lembretes de saúde (olhos, água, alongamento, personalizados e Pomodoro) com arquitetura offline-first em **Kotlin + Jetpack Compose + Material 3 + Hilt + Room + DataStore + AlarmManager**.
+Demonstração web do app Android Pausaí (lembretes de saúde: olhos, água, alongamento, Pomodoro e sincronização na nuvem).
 
-## Estrutura
-- `android/` — app Android.
-- `cloudflare-worker/` — Worker + D1 para sincronização opcional.
-- `src/` — protótipo web (React + Vite).
+Abra `index.html` no navegador ou publique no GitHub Pages.
 
-## Build (Android)
-Veja `android/README.md`. Resumo:
-```bash
-cd android
-export ANDROID_HOME=/home/vitor/android-sdk
-bash ./gradlew compileDebugKotlin
-```
+## Demo online
+https://github.com/sky-rel/pausa (GitHub Pages)
 
-## Licença
-Projeto privado.
+## Funcionalidades demonstradas
+- Lembretes com contagem regressiva
+- Pomodoro (foco/pausa)
+- Ajustes: tema claro/escuro/sistema, ícone do app, horário silencioso
+- Sincronização na nuvem (Cloudflare Worker + D1)
+- Histórico dos últimos 7 dias
