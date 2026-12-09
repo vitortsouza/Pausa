@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -47,6 +48,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
+    var syncUrl by remember { mutableStateOf(settings.syncWorkerUrl) }
+    var syncEmail by remember { mutableStateOf("") }
+    var syncPassword by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -144,6 +149,50 @@ fun SettingsScreen(
             ) {
                 Text("Configurar notificações do sistema")
             }
+
+            Text("Sincronização na nuvem", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = syncUrl,
+                onValueChange = { syncUrl = it },
+                label = { Text("URL do Worker") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = syncEmail,
+                onValueChange = { syncEmail = it },
+                label = { Text("Email") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = syncPassword,
+                onValueChange = { syncPassword = it },
+                label = { Text("Senha") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        viewModel.setSyncWorkerUrl(syncUrl.trim())
+                        syncMessage = viewModel.syncRegister(syncEmail.trim(), syncPassword)
+                    }
+                }) { Text("Criar conta") }
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        viewModel.setSyncWorkerUrl(syncUrl.trim())
+                        syncMessage = viewModel.syncLogin(syncEmail.trim(), syncPassword)
+                    }
+                }) { Text("Entrar") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncUpload() } }) { Text("Enviar backup") }
+                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncDownload() } }) { Text("Baixar backup") }
+                OutlinedButton(onClick = { scope.launch { viewModel.syncLogout(); syncMessage = "Desconectado" } }) { Text("Sair") }
+            }
+            syncMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Text("Token: ${if (settings.syncToken != null) "conectado" else "desconectado"}", style = MaterialTheme.typography.bodySmall)
 
             OutlinedButton(
                 onClick = { exportLauncher.launch("pausa-backup.json") },

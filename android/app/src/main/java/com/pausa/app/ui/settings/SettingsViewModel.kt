@@ -9,6 +9,8 @@ import com.pausa.app.data.Reminder
 import com.pausa.app.data.ReminderDao
 import com.pausa.app.data.SettingsDataStore
 import com.pausa.app.data.backup.BackupSerializer
+import com.pausa.app.data.backup.CloudflareSyncClient
+import com.pausa.app.data.backup.SyncResult
 import com.pausa.app.platform.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +26,7 @@ class SettingsViewModel @Inject constructor(
     private val dao: ReminderDao,
     private val scheduler: ReminderScheduler,
     private val pomodoroStore: PomodoroDataStore,
+    private val syncClient: CloudflareSyncClient,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsStore.settings.stateIn(
@@ -73,6 +76,56 @@ class SettingsViewModel @Inject constructor(
             ),
         )
     }
+
+    suspend fun syncRegister(email: String, password: String): String {
+        val url = settingsStore.settings.first().syncWorkerUrl
+        return when (val r = syncClient.register(url, email, password)) {
+            is SyncResult.Success -> {
+                r.token?.let { settingsStore.setSyncToken(it) }
+                "Conta criada"
+            }
+            is SyncResult.Error -> r.message
+        }
+    }
+
+    suspend fun syncLogin(email: String, password: String): String {
+        val url = settingsStore.settings.first().syncWorkerUrl
+        return when (val r = syncClient.login(url, email, password)) {
+            is SyncResult.Success -> {
+                r.token?.let { settingsStore.setSyncToken(it) }
+                "Login OK"
+            }
+            is SyncResult.Error -> r.message
+        }
+    }
+
+    suspend fun syncUpload(): String {
+        val s = settingsStore.settings.first()
+        val token = s.syncToken ?: return "Faça login primeiro"
+        val json = exportBackupJson()
+        return when (val r = syncClient.uploadBackup(s.syncWorkerUrl, token, json)) {
+            is SyncResult.Success -> "Backup enviado"
+            is SyncResult.Error -> r.message
+        }
+    }
+
+    suspend fun syncDownload(): String {
+        val s = settingsStore.settings.first()
+        val token = s.syncToken ?: return "Faça login primeiro"
+        return when (val r = syncClient.downloadBackup(s.syncWorkerUrl, token)) {
+            is SyncResult.Success -> {
+                val body = r.backupJson ?: return "Resposta vazia"
+                if (importBackupJson(body)) "Backup importado" else "Falha ao importar"
+            }
+            is SyncResult.Error -> r.message
+        }
+    }
+
+    suspend fun syncLogout() {
+        settingsStore.setSyncToken(null)
+    }
+
+    suspend fun setSyncWorkerUrl(url: String) = settingsStore.setSyncWorkerUrl(url)
 
     suspend fun importBackupJson(json: String): Boolean = runCatching {
         val payload = BackupSerializer.fromJson(json)

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,8 @@ data class AppSettings(
     val soundEnabled: Boolean = true,
     val vibrateEnabled: Boolean = true,
     val onboardingDone: Boolean = false,
+    val syncWorkerUrl: String = "https://pausa-sync.sky-rel-9ae.workers.dev",
+    val syncToken: String? = null,
 )
 
 @Singleton
@@ -35,6 +38,8 @@ class SettingsDataStore @Inject constructor(
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val VIBRATE_ENABLED = booleanPreferencesKey("vibrate_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val SYNC_WORKER_URL = stringPreferencesKey("sync_worker_url")
+        val SYNC_TOKEN = stringPreferencesKey("sync_token")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -46,6 +51,8 @@ class SettingsDataStore @Inject constructor(
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             vibrateEnabled = prefs[Keys.VIBRATE_ENABLED] ?: true,
             onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: false,
+            syncWorkerUrl = prefs[Keys.SYNC_WORKER_URL] ?: "https://pausa-sync.sky-rel-9ae.workers.dev",
+            syncToken = prefs[Keys.SYNC_TOKEN],
         )
     }
 
@@ -74,5 +81,15 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setOnboardingDone() {
         context.dataStore.edit { it[Keys.ONBOARDING_DONE] = true }
+    }
+
+    suspend fun setSyncWorkerUrl(url: String) {
+        context.dataStore.edit { it[Keys.SYNC_WORKER_URL] = url }
+    }
+
+    suspend fun setSyncToken(token: String?) {
+        context.dataStore.edit {
+            if (token == null) it.remove(Keys.SYNC_TOKEN) else it[Keys.SYNC_TOKEN] = token
+        }
     }
 }
