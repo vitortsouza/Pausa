@@ -12,6 +12,10 @@ App leve de lembretes de saúde (olhos, água, alongamento, personalizados e Pom
   - `ui/`: `home/` (`HomeScreen`, `HomeViewModel`, `NewReminderDialog`), `pomodoro/` (`PomodoroScreen`, `PomodoroViewModel`), `settings/` (`SettingsScreen`, `SettingsViewModel`), `onboarding/` (`OnboardingScreen`)
 - `cloudflare-worker/`: `worker.js` e `schema.sql` (D1) para o modo de sincronização com Worker próprio.
 
+## Sync (opcional)
+Worker de referência já publicado: `https://pausa-sync.sky-rel-9ae.workers.dev` (D1 `pausa-sync`).
+Health check: `GET /health`. Endpoints: `/register`, `/login`, `/backup` (GET/PUT), `/logout`.
+
 ## Como Rodar
 1. Abra a pasta `android/` no **Android Studio** (JDK 17, `minSdk 26`, `targetSdk 35`).
 2. Sincronize o Gradle e execute em um emulador ou aparelho físico.
