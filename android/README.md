@@ -1,4 +1,4 @@
-# Pausa — App Android
+# Pausaí — App Android
 
 App leve de lembretes de saúde (olhos, água, alongamento, personalizados e Pomodoro) com arquitetura offline-first em **Kotlin + Jetpack Compose + Material 3 + Hilt + Room + DataStore + AlarmManager**.
 
@@ -17,12 +17,32 @@ App leve de lembretes de saúde (olhos, água, alongamento, personalizados e Pom
 2. Sincronize o Gradle e execute em um emulador ou aparelho físico.
 3. Para rodar os testes unitários: `./gradlew testDebugUnitTest`.
 
+### Build via WSL (sem Android Studio)
+```bash
+cd android
+export ANDROID_HOME=/home/vitor/android-sdk
+bash ./gradlew compileDebugKotlin      # compila
+bash ./gradlew assembleDebug          # gera APK em app/build/outputs/apk/debug/
+bash ./gradlew testDebugUnitTest      # testes
+```
+O wrapper delega ao Gradle 8.9 cacheado em `~/.gradle` (offline).
+
 ## Deploy do Worker Cloudflare + D1 (Opcional)
 1. Crie um banco D1 na Cloudflare e execute `cloudflare-worker/schema.sql`.
 2. Faça deploy de `cloudflare-worker/worker.js` vinculando o binding `DB` ao banco D1.
 3. Use a URL `https://...` do Worker nas configurações de sincronização do app.
 
+## Status (atualizado)
+- Build reproduzível via WSL (`bash ./gradlew compileDebugKotlin`).
+- Pomodoro usa alarme exato por fase (sobrevive ao fechamento do app).
+- Som/vibração respeitam as configurações.
+- Contador diário reinicia à meia-noite.
+- Backup/restore JSON via SAF disponível em Ajustes.
+- Horário silencioso editável em Ajustes.
+
 ## Pendências Conhecidas / Próximos Passos
-- **Compilação e testes em aparelho:** Validar build no Android Studio, testar Doze (`adb shell dumpsys deviceidle force-idle`), reboot e fabricantes agressivos (Xiaomi/Samsung/Huawei).
-- **UI de Backup & Sync na `SettingsScreen`:** Conectar os botões de Exportar/Importar JSON (`CreateDocument`/`OpenDocument`), formulário de Worker URL/email/senha e fluxo OAuth do **Google Drive (`appDataFolder`)** (requer Client ID no Google Cloud Console).
-- **WeeklyBackupWorker:** Implementar a leitura do token/modo salvo para disparar o upload semanal automático.
+- Validar em aparelho físico: Doze, reboot, fabricantes agressivos (Xiaomi/Samsung/Huawei).
+- Conectar formulário de Worker URL/email/senha e fluxo OAuth do **Google Drive (`appDataFolder`)** (requer Client ID no Google Cloud Console).
+- Implementar leitura do token/modo salvo no `WeeklyBackupWorker` para upload semanal automático.
+- Histórico semanal e metas diárias.
+- Wear OS.

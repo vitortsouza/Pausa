@@ -1,7 +1,5 @@
 package com.pausa.app.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -17,10 +15,21 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +45,29 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                val json = viewModel.exportBackupJson()
+                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+            }.onSuccess { message = "Backup exportado" }
+                .onFailure { message = "Falha ao exportar: ${it.message}" }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                val ok = viewModel.importBackupJson(text)
+                if (!ok) error("import failed")
+            }.onSuccess { message = "Backup importado" }
+                .onFailure { message = "Falha ao importar: ${it.message}" }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -66,6 +98,23 @@ fun SettingsScreen(
                 onCheckedChange = viewModel::setQuietEnabled,
             )
 
+            if (settings.quietEnabled) {
+                Text("Início: ${settings.quietFromHour}h", style = MaterialTheme.typography.bodySmall)
+                Slider(
+                    value = settings.quietFromHour.toFloat(),
+                    onValueChange = { viewModel.setQuietHours(it.toInt(), settings.quietUntilHour) },
+                    valueRange = 0f..23f,
+                    steps = 22,
+                )
+                Text("Fim: ${settings.quietUntilHour}h", style = MaterialTheme.typography.bodySmall)
+                Slider(
+                    value = settings.quietUntilHour.toFloat(),
+                    onValueChange = { viewModel.setQuietHours(settings.quietFromHour, it.toInt()) },
+                    valueRange = 0f..23f,
+                    steps = 22,
+                )
+            }
+
             HorizontalDivider()
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -95,6 +144,20 @@ fun SettingsScreen(
             ) {
                 Text("Configurar notificações do sistema")
             }
+
+            OutlinedButton(
+                onClick = { exportLauncher.launch("pausa-backup.json") },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Exportar backup (JSON)")
+            }
+            OutlinedButton(
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Importar backup (JSON)")
+            }
+            message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
             OutlinedButton(
                 onClick = viewModel::restoreDefaults,
