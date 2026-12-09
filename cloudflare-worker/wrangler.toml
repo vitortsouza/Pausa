@@ -5,4 +5,4 @@ compatibility_date = "2024-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "pausa-sync"
-database_id = "REPLACE_WITH_YOUR_D1_ID"
+database_id = "f35290e3-bc56-4639-9ea6-7055a773a430"
