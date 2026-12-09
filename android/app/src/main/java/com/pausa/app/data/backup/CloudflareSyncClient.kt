@@ -30,6 +30,8 @@ class CloudflareSyncClient @Inject constructor() {
                     requestMethod = "PUT"
                     setRequestProperty("Authorization", "Bearer $token")
                     setRequestProperty("Content-Type", "application/json")
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
                     doOutput = true
                 }
                 conn.outputStream.use { it.write(json.toByteArray()) }
@@ -46,6 +48,8 @@ class CloudflareSyncClient @Inject constructor() {
                 val conn = (URL("$base/backup").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     setRequestProperty("Authorization", "Bearer $token")
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
                 }
                 val code = conn.responseCode
                 if (code in 200..299) {
@@ -72,6 +76,8 @@ class CloudflareSyncClient @Inject constructor() {
             val conn = (URL("$base$path").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
+                connectTimeout = 15_000
+                readTimeout = 30_000
                 doOutput = true
             }
             conn.outputStream.use { it.write(payload.toByteArray()) }
