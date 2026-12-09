@@ -16,12 +16,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -127,30 +130,34 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     colorNames.take(3).forEachIndexed { idx, name ->
-                        OutlinedButton(
+                        FilterChip(
+                            selected = settings.primaryColorIndex == idx,
                             onClick = { viewModel.setPrimaryColorIndex(idx) },
-                            modifier = Modifier.weight(1f),
-                        ) { Text(name) }
+                            label = { Text(name) },
+                        )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     colorNames.drop(3).forEachIndexed { idx, name ->
                         val i = idx + 3
-                        OutlinedButton(
+                        FilterChip(
+                            selected = settings.primaryColorIndex == i,
                             onClick = { viewModel.setPrimaryColorIndex(i) },
-                            modifier = Modifier.weight(1f),
-                        ) { Text(name) }
+                            label = { Text(name) },
+                        )
                     }
                 }
             }
+            Text("Cor selecionada: ${colorNames.getOrElse(settings.primaryColorIndex) { colorNames[0] }}", style = MaterialTheme.typography.bodySmall)
             Text("Ícone do app", style = MaterialTheme.typography.bodySmall)
             val iconLabels = (1..6).map { "Opção $it" }
+            Text("Ícone selecionado: Opção ${settings.appIconIndex + 1}", style = MaterialTheme.typography.bodySmall)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     iconLabels.take(3).forEachIndexed { idx, label ->
                         FilterChip(
                             selected = settings.appIconIndex == idx,
-                            onClick = { viewModel.setAppIconIndex(idx) },
+                            onClick = { viewModel.setAppIconIndex(idx); applyAppIcon(context, idx) },
                             label = { Text(label) },
                         )
                     }
@@ -160,7 +167,7 @@ fun SettingsScreen(
                         val i = idx + 3
                         FilterChip(
                             selected = settings.appIconIndex == i,
-                            onClick = { viewModel.setAppIconIndex(i) },
+                            onClick = { viewModel.setAppIconIndex(i); applyAppIcon(context, i) },
                             label = { Text(label) },
                         )
                     }
@@ -277,6 +284,23 @@ private fun SettingToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(title)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.primary,
+                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+            ),
+        )
+    }
+}
+
+fun applyAppIcon(context: android.content.Context, index: Int) {
+    val pm = context.packageManager
+    val pkg = context.packageName
+    for (i in 0..5) {
+        val cn = ComponentName(pkg, "$pkg.Launcher$i")
+        val state = if (i == index) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        pm.setComponentEnabledSetting(cn, state, PackageManager.DONT_KILL_APP)
     }
 }
