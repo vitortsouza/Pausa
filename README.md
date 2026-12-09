@@ -2,8 +2,6 @@
 
 Demonstração web do app Android Pausaí (lembretes de saúde: olhos, água, alongamento, Pomodoro e sincronização na nuvem).
 
-Abra `index.html` no navegador ou publique no GitHub Pages.
-
 ## Demo online
 https://vitortsouza.github.io/Pausa/
 
