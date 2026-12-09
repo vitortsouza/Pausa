@@ -24,6 +24,8 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     val syncWorkerUrl: String = "https://pausa-sync.sky-rel-9ae.workers.dev",
     val syncToken: String? = null,
+    val primaryColorIndex: Int = 0,
+    val appIconIndex: Int = 0,
 )
 
 @Singleton
@@ -40,6 +42,8 @@ class SettingsDataStore @Inject constructor(
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val SYNC_WORKER_URL = stringPreferencesKey("sync_worker_url")
         val SYNC_TOKEN = stringPreferencesKey("sync_token")
+        val PRIMARY_COLOR_INDEX = intPreferencesKey("primary_color_index")
+        val APP_ICON_INDEX = intPreferencesKey("app_icon_index")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -53,6 +57,8 @@ class SettingsDataStore @Inject constructor(
             onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: false,
             syncWorkerUrl = prefs[Keys.SYNC_WORKER_URL] ?: "https://pausa-sync.sky-rel-9ae.workers.dev",
             syncToken = prefs[Keys.SYNC_TOKEN],
+            primaryColorIndex = prefs[Keys.PRIMARY_COLOR_INDEX] ?: 0,
+            appIconIndex = prefs[Keys.APP_ICON_INDEX] ?: 0,
         )
     }
 
@@ -91,5 +97,13 @@ class SettingsDataStore @Inject constructor(
         context.dataStore.edit {
             if (token == null) it.remove(Keys.SYNC_TOKEN) else it[Keys.SYNC_TOKEN] = token
         }
+    }
+
+    suspend fun setPrimaryColorIndex(index: Int) {
+        context.dataStore.edit { it[Keys.PRIMARY_COLOR_INDEX] = index.coerceIn(0, 5) }
+    }
+
+    suspend fun setAppIconIndex(index: Int) {
+        context.dataStore.edit { it[Keys.APP_ICON_INDEX] = index.coerceIn(0, 5) }
     }
 }

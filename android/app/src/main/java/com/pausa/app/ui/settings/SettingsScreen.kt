@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -118,6 +119,52 @@ fun SettingsScreen(
                     valueRange = 0f..23f,
                     steps = 22,
                 )
+            }
+
+            Text("Aparência", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Cor primária", style = MaterialTheme.typography.bodySmall)
+            val colorNames = listOf("Verde", "Azul", "Roxo", "Laranja", "Rosa", "Ciano")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    colorNames.take(3).forEachIndexed { idx, name ->
+                        OutlinedButton(
+                            onClick = { viewModel.setPrimaryColorIndex(idx) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(name) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    colorNames.drop(3).forEachIndexed { idx, name ->
+                        val i = idx + 3
+                        OutlinedButton(
+                            onClick = { viewModel.setPrimaryColorIndex(i) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(name) }
+                    }
+                }
+            }
+            Text("Ícone do app", style = MaterialTheme.typography.bodySmall)
+            val iconLabels = (1..6).map { "Opção $it" }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    iconLabels.take(3).forEachIndexed { idx, label ->
+                        FilterChip(
+                            selected = settings.appIconIndex == idx,
+                            onClick = { viewModel.setAppIconIndex(idx) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    iconLabels.drop(3).forEachIndexed { idx, label ->
+                        val i = idx + 3
+                        FilterChip(
+                            selected = settings.appIconIndex == i,
+                            onClick = { viewModel.setAppIconIndex(i) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
             }
 
             HorizontalDivider()

@@ -50,6 +50,8 @@ object BackupSerializer {
                     put("quietUntilHour", payload.settings.quietUntilHour)
                     put("soundEnabled", payload.settings.soundEnabled)
                     put("vibrateEnabled", payload.settings.vibrateEnabled)
+                    put("primaryColorIndex", payload.settings.primaryColorIndex)
+                    put("appIconIndex", payload.settings.appIconIndex)
                 },
             )
             put(
@@ -100,6 +102,8 @@ object BackupSerializer {
                 quietUntilHour = s.optInt("quietUntilHour", 7),
                 soundEnabled = s.optBoolean("soundEnabled", true),
                 vibrateEnabled = s.optBoolean("vibrateEnabled", true),
+                primaryColorIndex = s.optInt("primaryColorIndex", 0),
+                appIconIndex = s.optInt("appIconIndex", 0),
                 onboardingDone = true,
             ),
             pomodoroConfig = PomodoroConfig(

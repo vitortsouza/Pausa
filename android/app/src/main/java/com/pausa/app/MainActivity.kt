@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -12,6 +13,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -21,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pausa.app.ui.home.HomeScreen
@@ -36,10 +40,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme {
-                val settingsVm: SettingsViewModel = hiltViewModel()
-                val settings by settingsVm.settings.collectAsStateWithLifecycle()
-
+            val settingsVm: SettingsViewModel = hiltViewModel()
+            val settings by settingsVm.settings.collectAsStateWithLifecycle()
+            val dark = isSystemInDarkTheme()
+            val primaryColors = listOf(
+                Color(0xFF10B981), Color(0xFF0EA5E9), Color(0xFF8B5CF6),
+                Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF06B6D4),
+            )
+            val primary = primaryColors.getOrElse(settings.primaryColorIndex) { primaryColors[0] }
+            val colorScheme = if (dark) darkColorScheme(primary = primary) else lightColorScheme(primary = primary)
+            MaterialTheme(colorScheme = colorScheme) {
                 if (!settings.onboardingDone) {
                     OnboardingScreen(onFinish = settingsVm::completeOnboarding)
                 } else {

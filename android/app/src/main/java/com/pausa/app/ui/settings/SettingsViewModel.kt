@@ -51,6 +51,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsStore.setVibrateEnabled(enabled) }
     }
 
+    fun setPrimaryColorIndex(index: Int) {
+        viewModelScope.launch { settingsStore.setPrimaryColorIndex(index) }
+    }
+
+    fun setAppIconIndex(index: Int) {
+        viewModelScope.launch { settingsStore.setAppIconIndex(index) }
+    }
+
     fun restoreDefaults() {
         viewModelScope.launch {
             PausaDatabase.defaultReminders().forEach { r ->
@@ -138,6 +146,8 @@ class SettingsViewModel @Inject constructor(
         settingsStore.setQuietHours(payload.settings.quietFromHour, payload.settings.quietUntilHour)
         settingsStore.setSoundEnabled(payload.settings.soundEnabled)
         settingsStore.setVibrateEnabled(payload.settings.vibrateEnabled)
+        settingsStore.setPrimaryColorIndex(payload.settings.primaryColorIndex)
+        settingsStore.setAppIconIndex(payload.settings.appIconIndex)
         pomodoroStore.saveConfig(payload.pomodoroConfig)
     }.isSuccess
 }
