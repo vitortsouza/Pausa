@@ -29,6 +29,9 @@
             android:name=".platform.NotificationActionReceiver"
             android:exported="false" />
         <receiver
+            android:name=".platform.PomodoroReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".platform.BootReceiver"
             android:exported="false">
             <intent-filter>

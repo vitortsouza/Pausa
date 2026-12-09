@@ -27,6 +27,9 @@ interface ReminderDao {
     @Query("DELETE FROM reminders WHERE id = :id AND builtin = 0")
     suspend fun deleteCustom(id: String)
 
+    @Query("DELETE FROM pause_logs WHERE reminderId = :id")
+    suspend fun deleteLogsFor(id: String)
+
     @Insert
     suspend fun insertLog(log: PauseLog)
 

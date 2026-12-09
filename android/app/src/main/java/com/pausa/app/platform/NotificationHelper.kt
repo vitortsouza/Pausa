@@ -36,7 +36,9 @@ class NotificationHelper @Inject constructor(
         notificationManager.createNotificationChannels(channels)
     }
 
-    fun showReminder(reminder: Reminder) {
+    fun showReminder(reminder: Reminder, soundEnabled: Boolean = true, vibrateEnabled: Boolean = true) {
+        val effectiveSound = soundEnabled && reminder.sound
+        val effectiveVibrate = vibrateEnabled && reminder.vibrate
         val channelId = if (reminder.builtin) reminder.id else "custom"
         val notifId = reminder.id.hashCode()
 
@@ -56,6 +58,8 @@ class NotificationHelper @Inject constructor(
             .setContentText(reminder.message)
             .setContentIntent(openIntent)
             .setAutoCancel(true)
+            .setSound(if (effectiveSound) android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION) else null)
+            .setVibrate(if (effectiveVibrate) longArrayOf(0L, 250L, 250L, 250L) else longArrayOf(0L))
             .addAction(0, "Feito", doneIntent)
             .addAction(0, "Adiar 5 min", snoozeIntent)
             .build()

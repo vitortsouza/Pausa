@@ -190,7 +190,7 @@ private fun ReminderCard(
                 Slider(
                     value = reminder.intervalMinutes.toFloat(),
                     onValueChange = { onIntervalChange(it.roundToInt()) },
-                    valueRange = 1f..180f,
+                    valueRange = 1f..480f,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(20, 45, 60, 90).forEach { preset ->

@@ -11,8 +11,10 @@ import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -26,6 +28,7 @@ data class HomeUiState(
     val nowMs: Long = System.currentTimeMillis(),
 )
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val dao: ReminderDao,
@@ -44,24 +47,32 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private val startOfTodayMs: Long
-        get() = LocalDate.now()
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
+    private val dayStartMs: Flow<Long> = kotlinx.coroutines.flow.flow {
+        while (true) {
+            emit(
+                LocalDate.now()
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli(),
+            )
+            kotlinx.coroutines.delay(60_000L)
+        }
+    }
 
-    val uiState: StateFlow<HomeUiState> = combine(
-        dao.observeAll(),
-        dao.observeTodayDoneCount(startOfTodayMs),
-        settingsStore.settings,
-        tickerMs,
-    ) { reminders, doneCount, settings, now ->
-        HomeUiState(
-            reminders = reminders,
-            todayDoneCount = doneCount,
-            allPaused = settings.allPaused,
-            nowMs = now,
-        )
+    val uiState: StateFlow<HomeUiState> = dayStartMs.flatMapLatest<Long, HomeUiState> { start ->
+        combine(
+            dao.observeAll(),
+            dao.observeTodayDoneCount(start),
+            settingsStore.settings,
+            tickerMs,
+        ) { reminders, doneCount, settings, now ->
+            HomeUiState(
+                reminders = reminders,
+                todayDoneCount = doneCount,
+                allPaused = settings.allPaused,
+                nowMs = now,
+            )
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -106,6 +117,7 @@ class HomeViewModel @Inject constructor(
     fun deleteCustomReminder(id: String) {
         viewModelScope.launch {
             scheduler.cancel(id)
+            dao.deleteLogsFor(id)
             dao.deleteCustom(id)
         }
     }

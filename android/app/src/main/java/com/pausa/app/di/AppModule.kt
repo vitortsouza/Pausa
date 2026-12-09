@@ -30,6 +30,7 @@ object AppModule {
         daoProvider: Provider<ReminderDao>,
     ): PausaDatabase {
         return Room.databaseBuilder(context, PausaDatabase::class.java, "pausa.db")
+            .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)

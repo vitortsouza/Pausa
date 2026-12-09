@@ -35,7 +35,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     isWithinQuietHours(LocalTime.now().hour, settings.quietFromHour, settings.quietUntilHour)
 
                 if (!settings.allPaused && !inQuietHours) {
-                    notifier.showReminder(reminder)
+                    notifier.showReminder(reminder, settings.soundEnabled, settings.vibrateEnabled)
                 }
 
                 val nextAt = scheduler.schedule(reminder)

@@ -6,7 +6,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [Reminder::class, PauseLog::class],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class PausaDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
