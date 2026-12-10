@@ -3,163 +3,533 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Pausaí – Lembretes de saúde para Android</title>
+<title>Pausaí – Demonstração web</title>
 <style>
-  :root { --bg:#0F172A; --card:#1E293B; --accent:#10B981; --sky:#0EA5E9; --text:#F1F5F9; --muted:#94A3B8; --border:#334155; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family: system-ui, -apple-system, sans-serif; background:#0B1120; color:var(--text); display:flex; justify-content:center; padding:24px 12px; min-height:100vh; }
-  .phone { width:360px; max-width:100%; background:var(--bg); border-radius:28px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.5); display:flex; flex-direction:column; height:720px; }
-  .status { padding:10px 16px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
-  .titlebar { padding:8px 16px 12px; }
-  .titlebar h1 { font-size:20px; font-weight:700; }
-  .titlebar p { font-size:12px; color:var(--muted); }
-  .content { flex:1; overflow:auto; padding:12px; }
-  .card { background:var(--card); border-radius:16px; padding:14px; margin-bottom:12px; display:flex; gap:12px; align-items:center; }
-  .ring { width:44px; height:44px; border-radius:50%; border:4px solid #334155; position:relative; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
-  .ring.fill { border-color:var(--accent); }
-  .cardinfo { flex:1; }
-  .cardinfo .t { font-weight:600; font-size:14px; }
-  .cardinfo .s { font-size:12px; color:var(--muted); margin-top:2px; }
-  .switch { width:40px; height:22px; background:#334155; border-radius:11px; position:relative; cursor:pointer; }
-  .switch.on { background:var(--accent); }
-  .switch::after { content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; background:#fff; border-radius:50%; transition:left .2s; }
-  .switch.on::after { left:20px; }
-  .fab { position:absolute; right:20px; bottom:70px; width:52px; height:52px; border-radius:50%; background:var(--accent); color:#fff; font-size:26px; border:none; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.4); }
-  .nav { display:flex; background:#0B1120; border-top:1px solid var(--border); }
-  .nav button { flex:1; padding:10px; background:none; border:none; color:var(--muted); font-size:11px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; }
-  .nav button.active { color:var(--accent); }
-  .nav button .ic { font-size:18px; }
-  .pomo { text-align:center; padding:24px 12px; }
-  .pomo .timer { font-size:64px; font-weight:700; font-variant-numeric:tabular-nums; margin:16px 0; }
-  .pomo .phase { color:var(--accent); font-weight:600; }
-  .btn { background:var(--accent); color:#fff; border:none; padding:10px 20px; border-radius:10px; cursor:pointer; font-weight:600; margin:4px; }
-  .btn.ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
-  .setting { background:var(--card); border-radius:12px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
-  .setting .label { font-size:14px; }
-  .setting .sub { font-size:11px; color:var(--muted); margin-top:2px; }
-  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-  .chip { padding:6px 12px; border-radius:16px; background:#334155; border:none; color:var(--text); cursor:pointer; font-size:12px; }
-  .chip.sel { background:var(--accent); }
-  .field { width:100%; padding:8px 10px; background:#0B1120; border:1px solid var(--border); border-radius:8px; color:var(--text); margin-top:4px; }
-  .section { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin:12px 0 6px; font-weight:600; }
-  .demo-badge { position:absolute; top:12px; right:12px; background:#F59E0B; color:#000; font-size:10px; font-weight:700; padding:4px 8px; border-radius:6px; }
-  .wrap { position:relative; }
-  .hidden { display:none; }
+  :root {
+    --primary:#10B981;
+    --on-primary:#FFFFFF;
+    --primary-container:color-mix(in srgb, var(--primary) 16%, #FFFFFF);
+    --on-primary-container:color-mix(in srgb, var(--primary) 70%, #000000);
+    --bg:#F4F5F9;
+    --surface:#FFFFFF;
+    --surface-variant:#E7E0EC;
+    --on-surface:#1C1B1F;
+    --on-surface-variant:#49454F;
+    --outline:#CAC4D0;
+    --outline-variant:#E7E0EC;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: linear-gradient(180deg,#EEF0F6 0%, #E3E7EF 100%);
+    color: var(--on-surface);
+    min-height:100vh;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; padding:18px 12px;
+  }
+  .device { width:376px; max-width:100%; background:#1C1B1F; border-radius:34px; padding:10px; box-shadow:0 24px 60px rgba(15,23,42,.28); }
+  .screen { position:relative; display:flex; flex-direction:column; height:720px; background:var(--bg); border-radius:26px; overflow:hidden; }
+  .statusbar { display:flex; justify-content:space-between; align-items:center; padding:10px 20px 2px; font-size:12px; font-weight:600; color:var(--on-surface-variant); }
+  .statusbar .cam { width:10px; height:10px; border-radius:50%; background:#1C1B1F; }
+  .appbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 16px 12px; background:var(--bg); }
+  .appbar h1 { font-size:22px; font-weight:700; letter-spacing:-.2px; }
+  .appbar .sub { font-size:12px; color:var(--on-surface-variant); margin-top:1px; }
+  .textbtn { background:none; border:none; color:var(--primary); font:inherit; font-size:13px; font-weight:600; padding:8px 10px; border-radius:20px; cursor:pointer; }
+  .textbtn:active { background:var(--primary-container); }
+  .content { flex:1; overflow-y:auto; padding:0 16px 12px; }
+  .content::-webkit-scrollbar { width:0; }
+
+  /* Cards */
+  .card { background:var(--surface); border-radius:14px; padding:16px; margin-bottom:12px; box-shadow:0 1px 2px rgba(15,23,42,.10), 0 1px 3px rgba(15,23,42,.06); }
+  .row { display:flex; align-items:center; gap:12px; }
+  .ring { position:relative; flex:none; width:48px; height:48px; display:grid; place-items:center; font-size:20px; }
+  .ring span { position:relative; }
+  .ring svg { position:absolute; inset:0; transform:rotate(-90deg); }
+  .ring circle { fill:none; stroke-width:4; }
+  .ring .track { stroke:var(--surface-variant); }
+  .ring .bar { stroke-linecap:round; transition:stroke-dashoffset .9s linear; }
+  .info { flex:1; min-width:0; }
+  .info .title { font-size:15px; font-weight:600; }
+  .info .sub { font-size:12px; color:var(--on-surface-variant); margin-top:3px; }
+  .info .count { font-size:13px; font-weight:600; color:var(--primary); font-variant-numeric:tabular-nums; margin-top:3px; }
+  .info .count.off { color:var(--on-surface-variant); font-weight:400; }
+
+  /* Material 3 switch */
+  .switch { position:relative; flex:none; width:52px; height:32px; border-radius:16px; border:2px solid var(--outline); background:var(--surface-variant); cursor:pointer; transition:background .2s, border-color .2s; }
+  .switch::after { content:""; position:absolute; top:50%; left:6px; transform:translateY(-50%); width:16px; height:16px; border-radius:50%; background:var(--on-surface-variant); transition:all .2s; }
+  .switch.on { background:var(--primary); border-color:var(--primary); }
+  .switch.on::after { left:auto; right:6px; width:24px; height:24px; background:var(--on-primary); }
+  .iconbtn { flex:none; width:36px; height:36px; display:grid; place-items:center; border:none; background:none; border-radius:50%; color:var(--on-surface-variant); cursor:pointer; }
+  .iconbtn:active { background:var(--surface-variant); }
+
+  /* Interval editor */
+  .editor { display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--outline-variant); }
+  .card.open .editor { display:block; }
+  .editor .label { font-size:12px; color:var(--on-surface-variant); margin-bottom:8px; }
+  .slider { width:100%; accent-color:var(--primary); height:20px; }
+  .sliderrow { display:flex; justify-content:space-between; font-size:11px; color:var(--on-surface-variant); margin-top:2px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .chip { border:1px solid var(--outline); background:transparent; color:var(--on-surface-variant); font:inherit; font-size:12px; font-weight:500; padding:7px 12px; border-radius:8px; cursor:pointer; }
+  .chip.sel { background:var(--primary-container); border-color:transparent; color:var(--on-primary-container); font-weight:600; }
+  .chip.add { border-style:dashed; color:var(--primary); border-color:color-mix(in srgb, var(--primary) 45%, #fff); }
+
+  /* Pomodoro */
+  .pomowrap { display:flex; flex-direction:column; align-items:center; padding:8px 0 4px; }
+  .phase { font-size:16px; font-weight:600; color:var(--primary); }
+  .cycle { font-size:12px; color:var(--on-surface-variant); margin-top:2px; }
+  .pomo-ring { position:relative; width:220px; height:220px; margin:24px 0 28px; display:grid; place-items:center; }
+  .pomo-ring svg { position:absolute; inset:0; transform:rotate(-90deg); }
+  .pomo-ring circle { fill:none; stroke-width:10; }
+  .pomo-ring .track { stroke:var(--surface-variant); }
+  .pomo-ring .bar { stroke:var(--primary); stroke-linecap:round; transition:stroke-dashoffset .9s linear; }
+  .timer { font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-1px; }
+  .pomobtns { display:flex; gap:10px; align-items:center; }
+  .btn { font:inherit; font-size:14px; font-weight:600; border:none; cursor:pointer; border-radius:20px; padding:11px 22px; background:var(--primary); color:var(--on-primary); }
+  .btn:active { filter:brightness(.94); }
+  .btn.outline { background:transparent; color:var(--primary); border:1px solid var(--outline); }
+  .btn.block { display:block; width:100%; text-align:center; margin-bottom:8px; font-weight:500; padding:11px 16px; }
+  .presets { display:flex; gap:8px; margin-top:22px; }
+
+  /* Settings */
+  .section { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--on-surface-variant); padding:16px 4px 8px; }
+  .list { background:var(--surface); border-radius:14px; padding:0 16px; box-shadow:0 1px 2px rgba(15,23,42,.10); }
+  .setting { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--outline-variant); }
+  .setting:last-child { border-bottom:none; }
+  .setting .name { font-size:14px; }
+  .setting .hint { font-size:11px; color:var(--on-surface-variant); margin-top:2px; }
+  .field { width:100%; font:inherit; font-size:14px; padding:14px 12px; border:1px solid var(--outline); border-radius:6px; background:var(--surface); color:var(--on-surface); margin-bottom:8px; }
+  .field:focus { outline:2px solid var(--primary); outline-offset:-1px; }
+  .field::placeholder { color:var(--on-surface-variant); }
+  .token { font-size:11px; color:var(--on-surface-variant); padding:6px 2px; }
+  .swatches { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:4px 0 14px; }
+  .swatch { display:flex; align-items:center; gap:6px; justify-content:center; border:1px solid var(--outline); background:transparent; border-radius:20px; padding:7px 6px; font:inherit; font-size:11px; color:var(--on-surface-variant); cursor:pointer; }
+  .swatch i { width:12px; height:12px; border-radius:50%; display:block; }
+  .swatch.sel { border-color:transparent; background:var(--primary-container); color:var(--on-primary-container); font-weight:600; }
+
+  /* FAB + nav */
+  .fab { position:absolute; right:16px; bottom:92px; width:56px; height:56px; border-radius:16px; border:none; background:var(--primary-container); color:var(--on-primary-container); font-size:28px; line-height:1; cursor:pointer; box-shadow:0 4px 10px rgba(15,23,42,.20); display:grid; place-items:center; }
+  .fab.hidden { display:none; }
+  .nav { display:flex; background:var(--surface); border-top:1px solid var(--outline-variant); padding:8px 0 14px; }
+  .nav button { flex:1; background:none; border:none; display:flex; flex-direction:column; align-items:center; gap:4px; font:inherit; font-size:12px; color:var(--on-surface-variant); cursor:pointer; }
+  .nav .pill { width:64px; height:32px; border-radius:16px; display:grid; place-items:center; }
+  .nav button.active .pill { background:var(--primary-container); color:var(--on-primary-container); }
+  .nav button.active { color:var(--on-surface); font-weight:600; }
+  .caption { font-size:12px; color:#5B6472; }
+
+  /* Dialog */
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.32); display:none; align-items:center; justify-content:center; padding:20px; z-index:20; }
+  .scrim.show { display:flex; }
+  .dialog { width:100%; background:var(--surface); border-radius:24px; padding:22px; box-shadow:0 12px 32px rgba(0,0,0,.3); }
+  .dialog h3 { font-size:18px; font-weight:600; }
+  .dialog p.hint { font-size:12px; color:var(--on-surface-variant); margin-top:4px; }
+  .emojis { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .emojis button { width:34px; height:34px; border-radius:10px; border:1px solid var(--outline-variant); background:transparent; font-size:17px; cursor:pointer; }
+  .emojis button.sel { background:var(--primary-container); border-color:transparent; }
+  .dialog .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <span class="demo-badge">DEMO WEB</span>
-  <div class="phone" id="phone">
-    <div class="status"><span>09:41</span><span>●●● WiFi 🔋</span></div>
-    <div class="titlebar" id="titlebar"></div>
-    <div class="content" id="content"></div>
-    <button class="fab hidden" id="fab">+</button>
-    <nav class="nav">
-      <button data-tab="home" class="active"><span class="ic">🏠</span>Início</button>
-      <button data-tab="pomo"><span class="ic">⏱</span>Pomodoro</button>
-      <button data-tab="settings"><span class="ic">⚙️</span>Ajustes</button>
-      <button data-tab="history"><span class="ic">📊</span>Histórico</button>
-    </nav>
+<div class="device">
+  <div class="screen" id="screen">
+    <div class="statusbar"><span id="clock">09:41</span><span class="cam"></span><span>▮▮▮</span></div>
+    <header class="appbar" id="appbar"></header>
+    <main class="content" id="content"></main>
+    <button class="fab hidden" id="fab" aria-label="Novo lembrete">+</button>
+    <nav class="nav" id="nav"></nav>
+    <div class="scrim" id="scrim">
+      <div class="dialog">
+        <h3>Novo lembrete</h3>
+        <p class="hint">Escolha um ícone, um nome e o intervalo.</p>
+        <div class="emojis" id="emojiList"></div>
+        <input class="field" id="newTitle" maxlength="40" placeholder="Ex.: Tomar remédio" style="margin-top:12px" />
+        <label class="hint" style="font-size:12px;color:var(--on-surface-variant)">A cada <b id="newMinLabel">45 min</b></label>
+        <input class="slider" id="newMin" type="range" min="5" max="480" step="5" value="45" />
+        <div class="actions">
+          <button class="btn outline" id="cancelNew">Cancelar</button>
+          <button class="btn" id="createNew">Adicionar</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
+<p class="caption">Demonstração web da interface do app Pausaí</p>
 
 <script>
+const COLORS = [
+  { name:'Verde',   hex:'#10B981' },
+  { name:'Azul',    hex:'#0EA5E9' },
+  { name:'Roxo',    hex:'#8B5CF6' },
+  { name:'Laranja', hex:'#F59E0B' },
+  { name:'Rosa',    hex:'#EC4899' },
+  { name:'Ciano',   hex:'#06B6D4' },
+];
+
+const ICON = {
+  home:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  timer:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>',
+  settings:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
+  trash:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+};
+
 const state = {
   tab:'home',
   allPaused:false,
   reminders:[
-    {id:'eyes',emoji:'👀',title:'Descansar os olhos',msg:'Olhe para algo a 6 metros por 20 segundos.',interval:20,enabled:true,sound:true,vibrate:true,remaining:12*60},
-    {id:'water',emoji:'💧',title:'Beber água',msg:'Hora de tomar um copo de água.',interval:60,enabled:true,sound:true,vibrate:true,remaining:47*60},
-    {id:'stretch',emoji:'🧘',title:'Alongar',msg:'Levante-se, estique braços, pescoço e costas.',interval:90,enabled:true,sound:true,vibrate:true,remaining:83*60},
+    { id:'eyes', emoji:'👀', title:'Descansar os olhos', interval:20, enabled:true, color:'#10B981', remaining:12*60 },
+    { id:'water', emoji:'💧', title:'Beber água', interval:60, enabled:true, color:'#0EA5E9', remaining:47*60 },
+    { id:'stretch', emoji:'🧘', title:'Alongar', interval:90, enabled:true, color:'#8B5CF6', remaining:83*60 },
   ],
-  pomo:{phase:'Foco',running:false,left:25*60,cycle:1},
-  settings:{theme:0,icon:0,quiet:true,qFrom:22,qTo:7,sound:true,vibrate:true,workerUrl:'',token:null},
+  openId:null,
+  pomo:{ phase:'Foco', running:false, left:25*60, cycle:1, every:4, focus:25, short:5, long:15 },
+  settings:{ sound:true, vibrate:true, quiet:true, qFrom:22, qTo:7, color:0 },
   todayDone:3,
 };
 
-function fmt(m){ if(m<60) return m+' min'; if(m%60===0) return (m/60)+'h'; return Math.floor(m/60)+'h'+(m%60); }
-function fmtCd(s){ const m=Math.floor(s/60); const sec=s%60; return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0'); }
+function fmtInterval(m){
+  if (m < 60) return m + ' min';
+  if (m % 60 === 0) return (m/60) + 'h';
+  return Math.floor(m/60) + 'h' + (m%60);
+}
+function fmtCd(s){
+  const m = Math.floor(s/60), sec = s%60;
+  return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function applyPrimary(){
+  const c = COLORS[state.settings.color] || COLORS[0];
+  document.documentElement.style.setProperty('--primary', c.hex);
+}
 
-function render(){
-  const tb=document.getElementById('titlebar');
-  const ct=document.getElementById('content');
-  const fab=document.getElementById('fab');
-  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===state.tab));
-  if(state.tab==='home'){
-    tb.innerHTML='<h1>Pausa</h1><p>'+state.todayDone+' pausas concluídas hoje</p>';
-    fab.classList.remove('hidden');
-    ct.innerHTML = state.reminders.map(r=>`
-      <div class="card">
-        <div class="ring ${r.enabled&&!state.allPaused?'fill':''}">${r.emoji}</div>
-        <div class="cardinfo">
-          <div class="t">${r.title}</div>
-          <div class="s">${state.allPaused?'Tudo pausado':(!r.enabled?'Desativado · a cada '+fmt(r.interval):'Em '+fmtCd(r.remaining)+' · a cada '+fmt(r.interval))}</div>
-        </div>
-        <div class="switch ${r.enabled?'on':''}" data-id="${r.id}"></div>
-      </div>`).join('') + `<button class="btn ghost" style="width:100%" onclick="toggleAll()">${state.allPaused?'Retomar tudo':'Pausar tudo'}</button>`;
-    ct.querySelectorAll('.switch').forEach(el=>el.onclick=()=>toggleReminder(el.dataset.id));
-  } else if(state.tab==='pomo'){
-    tb.innerHTML='<h1>Pomodoro</h1><p>Foco e pausas</p>';
-    fab.classList.add('hidden');
-    ct.innerHTML=`
-      <div class="pomo">
-        <div class="phase">${state.pomo.phase}</div>
-        <div class="timer">${fmtCd(state.pomo.left)}</div>
-        <div style="color:var(--muted);font-size:12px;margin-bottom:12px">Ciclo ${state.pomo.cycle}</div>
-        <button class="btn" onclick="pomoToggle()">${state.pomo.running?'Pausar':'Iniciar'}</button>
-        <button class="btn ghost" onclick="pomoReset()">Reiniciar</button>
-      </div>`;
-  } else if(state.tab==='settings'){
-    tb.innerHTML='<h1>Ajustes</h1><p>Preferências e sincronização</p>';
-    fab.classList.add('hidden');
-    ct.innerHTML=`
-      <div class="section">Notificações</div>
-      <div class="setting"><div><div class="label">Som nas notificações</div></div><div class="switch ${state.settings.sound?'on':''}" onclick="tog('sound')"></div></div>
-      <div class="setting"><div><div class="label">Vibração</div></div><div class="switch ${state.settings.vibrate?'on':''}" onclick="tog('vibrate')"></div></div>
-      <div class="setting"><div><div class="label">Horário silencioso (${state.settings.qFrom}h–${state.settings.qTo}h)</div></div><div class="switch ${state.settings.quiet?'on':''}" onclick="tog('quiet')"></div></div>
-      <div class="section">Aparência</div>
-      <div class="setting"><div><div class="label">Tema</div></div><div class="chips">${[0,1,2].map(m=>`<button class="chip ${state.settings.theme===m?'sel':''}" onclick="setTheme(${m})">${['Sistema','Claro','Escuro'][m]}</button>`).join('')}</div></div>
-      <div class="setting" style="flex-direction:column;align-items:flex-start;gap:6px">
-        <div class="label">Ícone do app</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%">${[0,1,2,3,4,5].map(i=>`<button class="chip ${state.settings.icon===i?'sel':''}" style="width:100%" onclick="setIcon(${i})">Opção ${i+1}</button>`).join('')}</div>
-      </div>
-      <div class="section">Sincronização na nuvem</div>
-      <input class="field" value="${state.settings.workerUrl}" onchange="state.settings.workerUrl=this.value" placeholder="URL do Worker"/>
-      <input class="field" placeholder="Email"/>
-      <input class="field" type="password" placeholder="Senha"/>
-      <div class="chips" style="margin-top:8px">
-        <button class="chip">Criar conta</button><button class="chip">Entrar</button>
-        <button class="chip">Enviar backup</button><button class="chip">Baixar backup</button>
-        <button class="chip">Sair</button>
-      </div>
-      <div style="font-size:12px;color:var(--muted);margin-top:6px">Token: ${state.settings.token?'conectado':'desconectado'}</div>
-      <div class="section">Backup local</div>
-      <button class="btn ghost" style="width:100%">Exportar backup (JSON)</button>
-      <button class="btn ghost" style="width:100%;margin-top:6px">Importar backup (JSON)</button>`;
-  } else if(state.tab==='history'){
-    tb.innerHTML='<h1>Histórico</h1><p>Últimos 7 dias</p>';
-    fab.classList.add('hidden');
-    const days=[{l:'SEG',c:4},{l:'TER',c:6},{l:'QUA',c:3},{l:'QUI',c:7},{l:'SEX',c:5},{l:'SAB',c:2},{l:'DOM',c:3}];
-    const mx=Math.max(...days.map(d=>d.c));
-    ct.innerHTML=`<div style="display:flex;align-items:flex-end;gap:8px;height:200px;padding:12px">
-      ${days.map(d=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
-        <div style="width:100%;background:var(--accent);height:${160*d.c/mx}px;border-radius:6px 6px 0 0"></div>
-        <span style="font-size:10px;color:var(--muted)">${d.l}</span>
-        <span style="font-size:10px">${d.c}</span>
-      </div>`).join('')}
-    </div>`;
+function ring(frac, color, emoji){
+  const R = 20, C = 2*Math.PI*R;
+  const off = C * (1 - Math.min(1, Math.max(0, frac)));
+  return `<div class="ring">
+    <svg width="48" height="48" viewBox="0 0 48 48">
+      <circle class="track" cx="24" cy="24" r="${R}"></circle>
+      <circle class="bar" cx="24" cy="24" r="${R}" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${off}"></circle>
+    </svg><span>${emoji}</span></div>`;
+}
+
+function renderAppBar(){
+  const bar = document.getElementById('appbar');
+  if (state.tab === 'home'){
+    bar.innerHTML = `<div><h1>Pausa</h1><div class="sub">${state.todayDone} pausas concluídas hoje</div></div>
+      <button class="textbtn" id="pauseAll">${state.allPaused ? 'Retomar tudo' : 'Pausar tudo'}</button>`;
+    document.getElementById('pauseAll').onclick = () => { state.allPaused = !state.allPaused; render(); };
+  } else if (state.tab === 'pomo'){
+    bar.innerHTML = '<div><h1>Pomodoro</h1></div>';
+  } else {
+    bar.innerHTML = '<div><h1>Ajustes</h1></div>';
   }
 }
-function toggleReminder(id){ const r=state.reminders.find(x=>x.id===id); if(r) r.enabled=!r.enabled; render(); }
-function toggleAll(){ state.allPaused=!state.allPaused; render(); }
-function tog(k){ state.settings[k]=!state.settings[k]; render(); }
-function setTheme(m){ state.settings.theme=m; render(); }
-function setIcon(i){ state.settings.icon=i; render(); }
-function pomoToggle(){ state.pomo.running=!state.pomo.running; render(); }
-function pomoReset(){ state.pomo.left=25*60; state.pomo.running=false; render(); }
-document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;render();});
-setInterval(()=>{ if(state.tab==='home') state.reminders.forEach(r=>{if(r.enabled&&!state.allPaused&&r.remaining>0) r.remaining--;}); if(state.pomo.running&&state.pomo.left>0) state.pomo.left--; render(); },1000);
+
+function homeCard(r){
+  const active = r.enabled && !state.allPaused;
+  const frac = active ? 1 - r.remaining / (r.interval*60) : 0;
+  const sub = state.allPaused
+    ? 'Tudo pausado'
+    : !r.enabled
+      ? 'Desativado · a cada ' + fmtInterval(r.interval)
+      : 'a cada ' + fmtInterval(r.interval);
+  return `<div class="card ${state.openId === r.id ? 'open' : ''}" data-card="${r.id}">
+    <div class="row">
+      ${ring(frac, r.color, r.emoji)}
+      <div class="info">
+        <div class="title">${esc(r.title)}</div>
+        <div class="sub">${sub}</div>
+        <div class="count ${active ? '' : 'off'}">${active ? 'Em ' + fmtCd(r.remaining) : r.enabled ? 'pausado' : 'desligado'}</div>
+      </div>
+      ${r.custom ? `<button class="iconbtn" data-del="${r.id}" aria-label="Excluir">${ICON.trash}</button>` : ''}
+      <button class="switch ${r.enabled ? 'on' : ''}" role="switch" aria-checked="${r.enabled}" aria-label="Ativar ${esc(r.title)}" data-toggle="${r.id}"></button>
+    </div>
+    <div class="editor">
+      <div class="label">Intervalo entre lembretes</div>
+      <input class="slider" type="range" min="1" max="480" value="${r.interval}" data-interval="${r.id}" aria-label="Intervalo em minutos" />
+      <div class="sliderrow"><span>1 min</span><span>${fmtInterval(r.interval)}</span><span>8h</span></div>
+      <div class="chips">
+        ${[20,45,60,90].map(p => `<button class="chip ${r.interval === p ? 'sel' : ''}" data-preset="${r.id}:${p}">${fmtInterval(p)}</button>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderHome(){
+  const ct = document.getElementById('content');
+  ct.innerHTML = state.reminders.map(homeCard).join('') +
+    `<p style="font-size:11px;color:var(--on-surface-variant);text-align:center;padding:4px 0 8px">Toque em um cartão para mudar o intervalo.</p>`;
+
+  ct.querySelectorAll('[data-card]').forEach(el => {
+    el.onclick = (e) => {
+      if (e.target.closest('[data-toggle]') || e.target.closest('[data-del]') || e.target.closest('input')) return;
+      state.openId = state.openId === el.dataset.card ? null : el.dataset.card;
+      render();
+    };
+  });
+  ct.querySelectorAll('[data-toggle]').forEach(el => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const r = state.reminders.find(x => x.id === el.dataset.toggle);
+      if (r) r.enabled = !r.enabled;
+      render();
+    };
+  });
+  ct.querySelectorAll('[data-del]').forEach(el => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      state.reminders = state.reminders.filter(x => x.id !== el.dataset.del);
+      render();
+    };
+  });
+  ct.querySelectorAll('[data-interval]').forEach(el => {
+    el.oninput = () => setInterval_(el.dataset.interval, Number(el.value), false);
+    el.onchange = () => setInterval_(el.dataset.interval, Number(el.value), true);
+  });
+  ct.querySelectorAll('[data-preset]').forEach(el => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const [id, p] = el.dataset.preset.split(':');
+      setInterval_(id, Number(p), true);
+    };
+  });
+}
+function setInterval_(id, mins, rerender){
+  const r = state.reminders.find(x => x.id === id);
+  if (!r) return;
+  const m = Math.max(1, Math.min(480, Math.round(mins) || 1));
+  r.interval = m;
+  r.remaining = m * 60;
+  if (rerender) render(); else {
+    const card = document.querySelector(`[data-card="${id}"]`);
+    const info = card && card.querySelector('.sliderrow span:nth-child(2)');
+    if (info) info.textContent = fmtInterval(m);
+  }
+}
+
+function renderPomo(){
+  const p = state.pomo;
+  const total = (p.phase === 'Foco' ? p.focus : p.phase === 'Pausa curta' ? p.short : p.long) * 60;
+  const left = p.left;
+  const frac = 1 - left / total;
+  const R = 100, C = 2*Math.PI*R;
+  document.getElementById('content').innerHTML = `
+    <div class="pomowrap">
+      <div class="phase">${p.phase}</div>
+      <div class="cycle">Ciclo ${p.cycle} de ${p.every}</div>
+      <div class="pomo-ring">
+        <svg width="220" height="220" viewBox="0 0 220 220">
+          <circle class="track" cx="110" cy="110" r="${R}"></circle>
+          <circle class="bar" cx="110" cy="110" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.max(0, Math.min(1, frac)))}"></circle>
+        </svg>
+        <div class="timer">${fmtCd(left)}</div>
+      </div>
+      <div class="pomobtns">
+        <button class="btn" id="pomoToggle">${p.running ? 'Pausar' : 'Iniciar'}</button>
+        <button class="btn outline" id="pomoSkip">Pular</button>
+        <button class="btn outline" id="pomoReset">Reiniciar</button>
+      </div>
+      <div class="presets">
+        <button class="chip ${p.focus === 25 && p.short === 5 ? 'sel' : ''}" data-pomo="25:5:15">25 / 5</button>
+        <button class="chip ${p.focus === 50 && p.short === 10 ? 'sel' : ''}" data-pomo="50:10:20">50 / 10</button>
+      </div>
+    </div>`;
+  document.getElementById('pomoToggle').onclick = () => { p.running = !p.running; render(); };
+  document.getElementById('pomoSkip').onclick = () => advancePomo();
+  document.getElementById('pomoReset').onclick = () => {
+    p.running = false;
+    p.left = (p.phase === 'Foco' ? p.focus : p.phase === 'Pausa curta' ? p.short : p.long) * 60;
+    render();
+  };
+  document.querySelectorAll('[data-pomo]').forEach(el => {
+    el.onclick = () => {
+      const [f, s, l] = el.dataset.pomo.split(':').map(Number);
+      p.focus = f; p.short = s; p.long = l;
+      p.phase = 'Foco'; p.running = false; p.cycle = 1; p.left = f * 60;
+      render();
+    };
+  });
+}
+
+function advancePomo(){
+  const p = state.pomo;
+  if (p.phase === 'Foco'){
+    p.cycle = p.cycle % p.every === 0 ? 1 : p.cycle + 1;
+    p.phase = (p.cycle === 1 && p.every > 0) ? 'Pausa longa' : 'Pausa curta';
+    p.left = (p.phase === 'Pausa longa' ? p.long : p.short) * 60;
+  } else {
+    p.phase = 'Foco';
+    p.left = p.focus * 60;
+  }
+  p.running = false;
+  render();
+}
+
+function renderSettings(){
+  const s = state.settings;
+  document.getElementById('content').innerHTML = `
+    <div class="list">
+      <div class="setting"><div><div class="name">Som nas notificações</div></div>
+        <button class="switch ${s.sound ? 'on' : ''}" role="switch" aria-checked="${s.sound}" data-set="sound"></button></div>
+      <div class="setting"><div><div class="name">Vibração</div></div>
+        <button class="switch ${s.vibrate ? 'on' : ''}" role="switch" aria-checked="${s.vibrate}" data-set="vibrate"></button></div>
+      <div class="setting"><div><div class="name">Horário silencioso</div><div class="hint">${s.qFrom}h–${s.qTo}h</div></div>
+        <button class="switch ${s.quiet ? 'on' : ''}" role="switch" aria-checked="${s.quiet}" data-set="quiet"></button></div>
+      ${s.quiet ? `
+      <div class="setting" style="display:block">
+        <div class="hint" style="margin-bottom:4px">Início: ${s.qFrom}h</div>
+        <input class="slider" type="range" min="0" max="23" value="${s.qFrom}" data-quiet="from" />
+        <div class="hint" style="margin:8px 0 4px">Fim: ${s.qTo}h</div>
+        <input class="slider" type="range" min="0" max="23" value="${s.qTo}" data-quiet="to" />
+      </div>` : ''}
+    </div>
+
+    <div class="section">Aparência</div>
+    <div class="list">
+      <div class="setting" style="display:block">
+        <div class="name" style="margin-bottom:8px">Cor primária</div>
+        <div class="swatches">
+          ${COLORS.map((c, i) => `<button class="swatch ${s.color === i ? 'sel' : ''}" data-color="${i}">
+            <i style="background:${c.hex}"></i>${c.name}</button>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="section">Sistema</div>
+    <div class="list" style="padding:12px 16px">
+      <button class="btn outline block">Permissão de alarme exato</button>
+      <button class="btn outline block" style="margin-bottom:0">Configurar notificações do sistema</button>
+    </div>
+
+    <div class="section">Sincronização na nuvem</div>
+    <input class="field" placeholder="URL do Worker" />
+    <input class="field" placeholder="Email" />
+    <input class="field" type="password" placeholder="Senha" />
+    <div class="chips" style="margin:4px 0 10px">
+      <button class="chip">Criar conta</button>
+      <button class="chip">Entrar</button>
+    </div>
+    <div class="chips" style="margin:0 0 8px">
+      <button class="chip">Enviar</button>
+      <button class="chip">Baixar</button>
+      <button class="chip">Sair</button>
+    </div>
+    <div class="token">Token: desconectado</div>
+
+    <div class="section">Backup</div>
+    <button class="btn outline block">Exportar backup (JSON)</button>
+    <button class="btn outline block">Importar backup (JSON)</button>
+    <button class="btn outline block" style="margin-bottom:12px">Restaurar intervalos padrão (20 / 60 / 90 min)</button>`;
+
+  document.querySelectorAll('[data-set]').forEach(el => {
+    el.onclick = () => { s[el.dataset.set] = !s[el.dataset.set]; render(); };
+  });
+  document.querySelectorAll('[data-quiet]').forEach(el => {
+    el.onchange = () => {
+      s[el.dataset.quiet === 'from' ? 'qFrom' : 'qTo'] = Number(el.value);
+      render();
+    };
+  });
+  document.querySelectorAll('[data-color]').forEach(el => {
+    el.onclick = () => { s.color = Number(el.dataset.color); applyPrimary(); render(); };
+  });
+}
+
+function renderNav(){
+  const items = [
+    ['home', ICON.home, 'Início'],
+    ['pomo', ICON.timer, 'Pomodoro'],
+    ['settings', ICON.settings, 'Ajustes'],
+  ];
+  document.getElementById('nav').innerHTML = items.map(([k, ic, label]) => `
+    <button data-tab="${k}" class="${state.tab === k ? 'active' : ''}">
+      <span class="pill">${ic}</span>${label}
+    </button>`).join('');
+  document.querySelectorAll('[data-tab]').forEach(el => {
+    el.onclick = () => { state.tab = el.dataset.tab; render(); };
+  });
+}
+
+function render(keepScroll){
+  applyPrimary();
+  const ct = document.getElementById('content');
+  const top = keepScroll ? ct.scrollTop : 0;
+  renderAppBar();
+  renderNav();
+  if (state.tab === 'home') renderHome();
+  else if (state.tab === 'pomo') renderPomo();
+  else renderSettings();
+  document.getElementById('fab').classList.toggle('hidden', state.tab !== 'home');
+  if (keepScroll) ct.scrollTop = top;
+}
+
+/* ---------- New reminder dialog ---------- */
+const EMOJIS = ['📚','💊','🧍','🚶','🍎','🙏','📞','☕','🫁','🧴','🪥','🎧'];
+let pickedEmoji = EMOJIS[0];
+
+function openDialog(){
+  const scrim = document.getElementById('scrim');
+  document.getElementById('emojiList').innerHTML = EMOJIS.map(e =>
+    `<button data-emoji="${e}" class="${e === pickedEmoji ? 'sel' : ''}">${e}</button>`).join('');
+  document.querySelectorAll('[data-emoji]').forEach(el => {
+    el.onclick = () => {
+      pickedEmoji = el.dataset.emoji;
+      document.querySelectorAll('[data-emoji]').forEach(b => b.classList.toggle('sel', b.dataset.emoji === pickedEmoji));
+    };
+  });
+  document.getElementById('newTitle').value = '';
+  scrim.classList.add('show');
+}
+document.getElementById('fab').onclick = openDialog;
+document.getElementById('cancelNew').onclick = () => document.getElementById('scrim').classList.remove('show');
+document.getElementById('newMin').oninput = (e) => {
+  document.getElementById('newMinLabel').textContent = fmtInterval(Number(e.target.value));
+};
+document.getElementById('createNew').onclick = () => {
+  const title = document.getElementById('newTitle').value.trim() || 'Meu lembrete';
+  const mins = Number(document.getElementById('newMin').value);
+  state.reminders.push({
+    id:'c' + Date.now(),
+    emoji:pickedEmoji,
+    title,
+    interval:mins,
+    enabled:true,
+    custom:true,
+    color:COLORS[state.settings.color].hex,
+    remaining:mins*60,
+  });
+  document.getElementById('scrim').classList.remove('show');
+  render();
+};
+
+/* ---------- Clock + timers ---------- */
+setInterval(() => {
+  const now = new Date();
+  document.getElementById('clock').textContent = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+}, 1000);
+
+setInterval(() => {
+  if (state.tab === 'home'){
+    let changed = false;
+    state.reminders.forEach(r => {
+      if (r.enabled && !state.allPaused && r.remaining > 0){
+        r.remaining--;
+        changed = true;
+        if (r.remaining === 0){
+          r.remaining = r.interval * 60;
+          state.todayDone++;
+        }
+      }
+    });
+    if (changed) render(true);
+  } else if (state.tab === 'pomo' && state.pomo.running){
+    const p = state.pomo;
+    if (p.left > 0) p.left--;
+    if (p.left === 0) advancePomo();
+    else render(true);
+  }
+}, 1000);
+
+document.getElementById('clock').textContent =
+  String(new Date().getHours()).padStart(2,'0') + ':' + String(new Date().getMinutes()).padStart(2,'0');
 render();
 </script>
 </body>
