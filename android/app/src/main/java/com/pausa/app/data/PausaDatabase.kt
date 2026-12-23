@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [Reminder::class, PauseLog::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class PausaDatabase : RoomDatabase() {

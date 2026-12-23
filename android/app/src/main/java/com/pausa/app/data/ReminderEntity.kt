@@ -1,6 +1,7 @@
 package com.pausa.app.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 enum class PauseAction {
@@ -24,7 +25,10 @@ data class Reminder(
     val vibrate: Boolean = true,
 )
 
-@Entity(tableName = "pause_logs")
+@Entity(
+    tableName = "pause_logs",
+    indices = [Index("reminderId"), Index("atEpochMs")],
+)
 data class PauseLog(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val reminderId: String,

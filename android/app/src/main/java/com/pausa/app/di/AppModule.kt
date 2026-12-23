@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.pausa.app.data.Migrations
 import com.pausa.app.data.PausaDatabase
 import com.pausa.app.data.ReminderDao
 import dagger.Module
@@ -30,7 +31,7 @@ object AppModule {
         daoProvider: Provider<ReminderDao>,
     ): PausaDatabase {
         return Room.databaseBuilder(context, PausaDatabase::class.java, "pausa.db")
-            .fallbackToDestructiveMigration()
+            .addMigrations(*Migrations.ALL)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
