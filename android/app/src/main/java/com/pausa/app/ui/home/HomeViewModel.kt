@@ -109,8 +109,10 @@ class HomeViewModel @Inject constructor(
                 intervalMinutes = clamped,
                 enabled = true,
             )
+            // Persist first so an alarm never fires for a reminder that is not stored yet.
+            dao.upsert(reminder)
             val next = scheduler.schedule(reminder)
-            dao.upsert(reminder.copy(nextTriggerAt = next))
+            dao.update(reminder.copy(nextTriggerAt = next))
         }
     }
 

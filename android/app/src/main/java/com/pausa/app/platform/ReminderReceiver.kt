@@ -3,6 +3,7 @@ package com.pausa.app.platform
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.pausa.app.data.ReminderDao
 import com.pausa.app.data.SettingsDataStore
 import com.pausa.app.domain.QuietHours
@@ -44,6 +45,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val nextAt = scheduler.schedule(reminder)
                 dao.update(reminder.copy(nextTriggerAt = nextAt))
+            } catch (t: Throwable) {
+                Log.e("PausaReminder", "Reminder receiver failed for $id", t)
             } finally {
                 pendingResult.finish()
             }

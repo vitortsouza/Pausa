@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -23,6 +24,15 @@ interface ReminderDao {
 
     @Update
     suspend fun update(reminder: Reminder)
+
+    @Query("DELETE FROM reminders WHERE id NOT IN (:ids)")
+    suspend fun deleteNotIn(ids: List<String>)
+
+    @Transaction
+    suspend fun restore(reminders: List<Reminder>, ids: List<String>) {
+        deleteNotIn(ids)
+        reminders.forEach { upsert(it) }
+    }
 
     @Query("DELETE FROM reminders WHERE id = :id AND builtin = 0")
     suspend fun deleteCustom(id: String)

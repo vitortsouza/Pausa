@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class BackupPayload(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = BackupSerializer.SCHEMA_VERSION,
     val updatedAtUtcMs: Long = System.currentTimeMillis(),
     val reminders: List<Reminder>,
     val settings: AppSettings,
@@ -15,6 +15,11 @@ data class BackupPayload(
 )
 
 object BackupSerializer {
+
+    const val SCHEMA_VERSION = 1
+    private const val MIN_SCHEMA_VERSION = 1
+    private val BUILTIN_IDS = setOf("eyes", "water", "stretch")
+    private val ID_REGEX = Regex("^[A-Za-z0-9_-]{1,64}$")
 
     fun toJson(payload: BackupPayload): String {
         val root = JSONObject().apply {
@@ -67,50 +72,69 @@ object BackupSerializer {
         return root.toString(2)
     }
 
+    /** Parses and validates a backup. Throws [IllegalArgumentException] with a readable message. */
     fun fromJson(json: String): BackupPayload {
-        val root = JSONObject(json)
-        val remindersArr = root.getJSONArray("reminders")
+        if (json.isBlank()) throw IllegalArgumentException("Backup vazio")
+        val root = try {
+            JSONObject(json)
+        } catch (e: Exception) {
+            throw IllegalArgumentException("Backup inválido: JSON malformado")
+        }
+        val version = root.optInt("schemaVersion", -1)
+        if (version < MIN_SCHEMA_VERSION || version > SCHEMA_VERSION) {
+            throw IllegalArgumentException("Versão de backup não suportada: $version")
+        }
+        val remindersArr = root.optJSONArray("reminders")
+            ?: throw IllegalArgumentException("Backup inválido: lista de lembretes ausente")
         val reminders = buildList {
             for (i in 0 until remindersArr.length()) {
-                val o = remindersArr.getJSONObject(i)
+                val o = remindersArr.optJSONObject(i) ?: continue
+                val id = o.optString("id").takeIf { ID_REGEX.matches(it) }
+                    ?: throw IllegalArgumentException("Backup inválido: lembrete com id inválido")
+                val title = o.optString("title").trim().take(80)
+                if (title.isBlank()) throw IllegalArgumentException("Backup inválido: lembrete sem nome")
                 add(
                     Reminder(
-                        id = o.getString("id"),
-                        builtin = o.optBoolean("builtin", false),
-                        emoji = o.optString("emoji", "⏰"),
+                        id = id,
+                        // Never let an imported file turn a built-in reminder into a deletable one.
+                        builtin = id in BUILTIN_IDS || o.optBoolean("builtin", false),
+                        emoji = o.optString("emoji", "⏰").take(8),
                         color = o.optInt("color", 0xFF8B5CF6.toInt()),
-                        title = o.getString("title"),
-                        message = o.optString("message", ""),
-                        intervalMinutes = o.getInt("intervalMinutes").coerceIn(1, 480),
+                        title = title,
+                        message = o.optString("message", "").take(200),
+                        intervalMinutes = o.optInt("intervalMinutes", 20).coerceIn(1, 480),
                         enabled = o.optBoolean("enabled", true),
                         sound = o.optBoolean("sound", true),
                         vibrate = o.optBoolean("vibrate", true),
+                        nextTriggerAt = 0L,
                     ),
                 )
             }
         }
-        val s = root.getJSONObject("settings")
-        val p = root.getJSONObject("pomodoroConfig")
+        if (reminders.isEmpty()) throw IllegalArgumentException("Backup inválido: nenhum lembrete")
+
+        val s = root.optJSONObject("settings") ?: JSONObject()
+        val p = root.optJSONObject("pomodoroConfig") ?: JSONObject()
         return BackupPayload(
-            schemaVersion = root.optInt("schemaVersion", 1),
-            updatedAtUtcMs = root.optLong("updatedAtUtcMs", System.currentTimeMillis()),
+            schemaVersion = version,
+            updatedAtUtcMs = root.optLong("updatedAtUtcMs", 0L),
             reminders = reminders,
             settings = AppSettings(
                 allPaused = s.optBoolean("allPaused", false),
                 quietEnabled = s.optBoolean("quietEnabled", true),
-                quietFromHour = s.optInt("quietFromHour", 22),
-                quietUntilHour = s.optInt("quietUntilHour", 7),
+                quietFromHour = s.optInt("quietFromHour", 22).coerceIn(0, 23),
+                quietUntilHour = s.optInt("quietUntilHour", 7).coerceIn(0, 23),
                 soundEnabled = s.optBoolean("soundEnabled", true),
                 vibrateEnabled = s.optBoolean("vibrateEnabled", true),
-                primaryColorIndex = s.optInt("primaryColorIndex", 0),
-                appIconIndex = s.optInt("appIconIndex", 0),
+                primaryColorIndex = s.optInt("primaryColorIndex", 0).coerceIn(0, 5),
+                appIconIndex = s.optInt("appIconIndex", 0).coerceIn(0, 5),
                 onboardingDone = true,
             ),
             pomodoroConfig = PomodoroConfig(
-                focusMin = p.optInt("focusMin", 25),
-                shortBreakMin = p.optInt("shortBreakMin", 5),
-                longBreakMin = p.optInt("longBreakMin", 15),
-                cyclesUntilLong = p.optInt("cyclesUntilLong", 4),
+                focusMin = p.optInt("focusMin", 25).coerceIn(1, 120),
+                shortBreakMin = p.optInt("shortBreakMin", 5).coerceIn(1, 60),
+                longBreakMin = p.optInt("longBreakMin", 15).coerceIn(1, 90),
+                cyclesUntilLong = p.optInt("cyclesUntilLong", 4).coerceIn(2, 8),
             ),
         )
     }

@@ -3,6 +3,7 @@ package com.pausa.app.platform
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.pausa.app.data.PomodoroDataStore
 import com.pausa.app.data.ReminderDao
 import com.pausa.app.data.SettingsDataStore
@@ -32,6 +33,8 @@ class PomodoroReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 if (st.endsAtMs > now) return@launch
                 performPhaseAdvance(context, store, notifier, true, settingsStore, dao, scheduler)
+            } catch (t: Throwable) {
+                Log.e("PausaPomodoro", "Pomodoro receiver failed", t)
             } finally {
                 pendingResult.finish()
             }

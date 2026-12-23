@@ -66,6 +66,20 @@ class SettingsDataStore @Inject constructor(
         )
     }
 
+    /** Single atomic write for backup import; sync URL/token are never overwritten by backups. */
+    suspend fun applyImported(s: AppSettings) {
+        context.dataStore.edit { p ->
+            p[Keys.ALL_PAUSED] = s.allPaused
+            p[Keys.QUIET_ENABLED] = s.quietEnabled
+            p[Keys.QUIET_FROM_HOUR] = s.quietFromHour.coerceIn(0, 23)
+            p[Keys.QUIET_UNTIL_HOUR] = s.quietUntilHour.coerceIn(0, 23)
+            p[Keys.SOUND_ENABLED] = s.soundEnabled
+            p[Keys.VIBRATE_ENABLED] = s.vibrateEnabled
+            p[Keys.PRIMARY_COLOR_INDEX] = s.primaryColorIndex.coerceIn(0, 5)
+            p[Keys.APP_ICON_INDEX] = s.appIconIndex.coerceIn(0, 5)
+        }
+    }
+
     suspend fun setAllPaused(paused: Boolean) {
         context.dataStore.edit { it[Keys.ALL_PAUSED] = paused }
     }

@@ -3,6 +3,7 @@ package com.pausa.app.platform
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.pausa.app.data.PauseAction
 import com.pausa.app.data.PauseLog
 import com.pausa.app.data.ReminderDao
@@ -38,6 +39,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         notifier.cancel(id)
                     }
                 }
+            } catch (t: Throwable) {
+                Log.e("PausaAction", "Notification action failed", t)
             } finally {
                 pendingResult.finish()
             }

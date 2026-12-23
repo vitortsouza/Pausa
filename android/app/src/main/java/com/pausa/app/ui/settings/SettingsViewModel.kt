@@ -12,6 +12,7 @@ import com.pausa.app.data.backup.BackupSerializer
 import com.pausa.app.data.backup.CloudflareSyncClient
 import com.pausa.app.data.backup.SyncResult
 import com.pausa.app.platform.ReminderScheduler
+import android.util.Log
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -167,19 +168,35 @@ class SettingsViewModel @Inject constructor(
     suspend fun importBackupJson(json: String): Boolean = importBackupJsonChecked(json) == null
 
     /** Returns null on success or a human-readable error message on failure. */
-    suspend fun importBackupJsonChecked(json: String): String? = runCatching {
-        val payload = BackupSerializer.fromJson(json)
-        payload.reminders.forEach { r ->
-            val next = if (r.enabled) scheduler.schedule(r) else 0L
-            dao.upsert(r.copy(nextTriggerAt = if (r.enabled) next else r.nextTriggerAt))
+    suspend fun importBackupJsonChecked(json: String): String? {
+        val payload = try {
+            BackupSerializer.fromJson(json)
+        } catch (e: Exception) {
+            return e.message ?: "Backup inválido"
         }
-        settingsStore.setAllPaused(payload.settings.allPaused)
-        settingsStore.setQuietEnabled(payload.settings.quietEnabled)
-        settingsStore.setQuietHours(payload.settings.quietFromHour, payload.settings.quietUntilHour)
-        settingsStore.setSoundEnabled(payload.settings.soundEnabled)
-        settingsStore.setVibrateEnabled(payload.settings.vibrateEnabled)
-        settingsStore.setPrimaryColorIndex(payload.settings.primaryColorIndex)
-        settingsStore.setAppIconIndex(payload.settings.appIconIndex)
-        pomodoroStore.saveConfig(payload.pomodoroConfig)
-    }.exceptionOrNull()?.message ?: "Formato de backup inválido"
+        return try {
+            val previous = dao.observeAll().first()
+            val imported = payload.reminders.map { it.copy(nextTriggerAt = 0L) }
+            // 1) Replace the table atomically (row + delete stale) without alarms yet.
+            dao.restore(imported, imported.map { it.id })
+            // 2) Cancel alarms for reminders that disappeared from the backup.
+            val importedIds = imported.map { it.id }.toSet()
+            previous.map { it.id }.filter { it !in importedIds }.forEach { scheduler.cancel(it) }
+            // 3) Arm enabled reminders and cancel disabled ones.
+            imported.forEach { r ->
+                if (r.enabled) {
+                    val next = scheduler.schedule(r)
+                    dao.update(r.copy(nextTriggerAt = next))
+                } else {
+                    scheduler.cancel(r.id)
+                }
+            }
+            settingsStore.applyImported(payload.settings)
+            pomodoroStore.saveConfig(payload.pomodoroConfig)
+            null
+        } catch (e: Exception) {
+            Log.e("SettingsViewModel", "Backup import failed", e)
+            e.message ?: "Falha ao importar backup"
+        }
+    }
 }
