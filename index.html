@@ -136,9 +136,9 @@
     <main class="content" id="content"></main>
     <button class="fab hidden" id="fab" aria-label="Novo lembrete">+</button>
     <nav class="nav" id="nav"></nav>
-    <div class="scrim" id="scrim">
+    <div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="newDialogTitle">
       <div class="dialog">
-        <h3>Novo lembrete</h3>
+        <h3 id="newDialogTitle">Novo lembrete</h3>
         <p class="hint">Escolha um ícone, um nome e o intervalo.</p>
         <div class="emojis" id="emojiList"></div>
         <input class="field" id="newTitle" maxlength="40" placeholder="Ex.: Tomar remédio" style="margin-top:12px" />
@@ -171,18 +171,84 @@ const ICON = {
   trash:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
 };
 
+const STORAGE_KEY = 'pausa.demo.v1';
+const localToday = () => {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+function clampInterval(v) {
+  v = Number(v);
+  return Number.isFinite(v) ? Math.max(1, Math.min(480, Math.round(v))) : 45;
+}
+function clampInt(v, min, max, fallback) {
+  v = Number(v);
+  return Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : fallback;
+}
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch { return null; }
+}
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      reminders: state.reminders.map(r => ({ id:r.id, emoji:r.emoji, title:r.title, interval:r.interval, enabled:r.enabled, color:r.color, custom:!!r.custom })),
+      settings: state.settings,
+      pomo: { focus: state.pomo.focus, short: state.pomo.short, long: state.pomo.long, every: state.pomo.every },
+      todayDone: state.todayDone,
+      day: state.day,
+    }));
+  } catch { /* storage unavailable */ }
+}
+const saved = loadSaved();
+const defaultReminders = [
+  { id:'eyes', emoji:'👀', title:'Descansar os olhos', interval:20, enabled:true, color:'#10B981', remaining:20*60 },
+  { id:'water', emoji:'💧', title:'Beber água', interval:60, enabled:true, color:'#0EA5E9', remaining:60*60 },
+  { id:'stretch', emoji:'🧘', title:'Alongar', interval:90, enabled:true, color:'#8B5CF6', remaining:90*60 },
+];
+function sanitizeReminders(list) {
+  if (!Array.isArray(list) || !list.length) return defaultReminders;
+  return list.map(r => {
+    const interval = clampInterval(r && r.interval);
+    const id = String((r && r.id) || '').replace(/[^A-Za-z0-9_-]/g, '') || ('c' + Date.now());
+    return {
+      id,
+      emoji: String((r && r.emoji) || '⏰').slice(0, 8),
+      title: String((r && r.title) || 'Lembrete').slice(0, 40),
+      interval,
+      enabled: !r || r.enabled !== false,
+      color: (r && typeof r.color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(r.color)) ? r.color : COLORS[0].hex,
+      remaining: interval * 60,
+      custom: !!(r && r.custom),
+    };
+  });
+}
+const savedSettings = (saved && saved.settings && typeof saved.settings === 'object') ? saved.settings : {};
+const savedPomo = (saved && saved.pomo && typeof saved.pomo === 'object') ? saved.pomo : {};
 const state = {
   tab:'home',
   allPaused:false,
-  reminders:[
-    { id:'eyes', emoji:'👀', title:'Descansar os olhos', interval:20, enabled:true, color:'#10B981', remaining:12*60 },
-    { id:'water', emoji:'💧', title:'Beber água', interval:60, enabled:true, color:'#0EA5E9', remaining:47*60 },
-    { id:'stretch', emoji:'🧘', title:'Alongar', interval:90, enabled:true, color:'#8B5CF6', remaining:83*60 },
-  ],
+  day: localToday(),
+  reminders: sanitizeReminders(saved && saved.reminders),
   openId:null,
-  pomo:{ phase:'Foco', running:false, left:25*60, cycle:1, every:4, focus:25, short:5, long:15 },
-  settings:{ sound:true, vibrate:true, quiet:true, qFrom:22, qTo:7, color:0 },
-  todayDone:3,
+  pomo:{
+    phase:'Foco', running:false, left:25*60, cycle:1,
+    every: clampInt(savedPomo.every, 2, 8, 4),
+    focus: clampInt(savedPomo.focus, 1, 120, 25),
+    short: clampInt(savedPomo.short, 1, 60, 5),
+    long: clampInt(savedPomo.long, 1, 90, 15),
+  },
+  settings:{
+    sound: savedSettings.sound !== false,
+    vibrate: savedSettings.vibrate !== false,
+    quiet: savedSettings.quiet !== false,
+    qFrom: clampInt(savedSettings.qFrom, 0, 23, 22),
+    qTo: clampInt(savedSettings.qTo, 0, 23, 7),
+    color: clampInt(savedSettings.color, 0, COLORS.length - 1, 0),
+  },
+  todayDone: (saved && saved.day === localToday()) ? clampInt(saved.todayDone, 0, 100000, 0) : 0,
 };
 
 function fmtInterval(m){
@@ -200,14 +266,14 @@ function applyPrimary(){
   document.documentElement.style.setProperty('--primary', c.hex);
 }
 
-function ring(frac, color, emoji){
+function ring(frac, color, emoji, id){
   const R = 20, C = 2*Math.PI*R;
   const off = C * (1 - Math.min(1, Math.max(0, frac)));
   return `<div class="ring">
     <svg width="48" height="48" viewBox="0 0 48 48">
       <circle class="track" cx="24" cy="24" r="${R}"></circle>
-      <circle class="bar" cx="24" cy="24" r="${R}" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${off}"></circle>
-    </svg><span>${emoji}</span></div>`;
+      <circle class="bar" data-ring="${esc(id)}" cx="24" cy="24" r="${R}" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${off}"></circle>
+    </svg><span>${esc(emoji)}</span></div>`;
 }
 
 function renderAppBar(){
@@ -233,11 +299,11 @@ function homeCard(r){
       : 'a cada ' + fmtInterval(r.interval);
   return `<div class="card ${state.openId === r.id ? 'open' : ''}" data-card="${r.id}">
     <div class="row">
-      ${ring(frac, r.color, r.emoji)}
+      ${ring(frac, r.color, r.emoji, r.id)}
       <div class="info">
         <div class="title">${esc(r.title)}</div>
         <div class="sub">${sub}</div>
-        <div class="count ${active ? '' : 'off'}">${active ? 'Em ' + fmtCd(r.remaining) : r.enabled ? 'pausado' : 'desligado'}</div>
+        <div class="count ${active ? '' : 'off'}" data-count="${esc(r.id)}">${active ? 'Em ' + fmtCd(r.remaining) : r.enabled ? 'pausado' : 'desligado'}</div>
       </div>
       ${r.custom ? `<button class="iconbtn" data-del="${r.id}" aria-label="Excluir">${ICON.trash}</button>` : ''}
       <button class="switch ${r.enabled ? 'on' : ''}" role="switch" aria-checked="${r.enabled}" aria-label="Ativar ${esc(r.title)}" data-toggle="${r.id}"></button>
@@ -318,9 +384,9 @@ function renderPomo(){
       <div class="pomo-ring">
         <svg width="220" height="220" viewBox="0 0 220 220">
           <circle class="track" cx="110" cy="110" r="${R}"></circle>
-          <circle class="bar" cx="110" cy="110" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.max(0, Math.min(1, frac)))}"></circle>
+          <circle class="bar" data-pomo-bar cx="110" cy="110" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.max(0, Math.min(1, frac)))}"></circle>
         </svg>
-        <div class="timer">${fmtCd(left)}</div>
+        <div class="timer" data-pomo-timer>${fmtCd(left)}</div>
       </div>
       <div class="pomobtns">
         <button class="btn" id="pomoToggle">${p.running ? 'Pausar' : 'Iniciar'}</button>
@@ -459,6 +525,36 @@ function render(keepScroll){
   else renderSettings();
   document.getElementById('fab').classList.toggle('hidden', state.tab !== 'home');
   if (keepScroll) ct.scrollTop = top;
+  save();
+}
+
+/* Update only countdown text and ring; never rebuild the DOM during ticks. */
+function tickHome(){
+  const R = 20, C = 2 * Math.PI * R;
+  state.reminders.forEach(r => {
+    const id = (window.CSS && CSS.escape) ? CSS.escape(r.id) : r.id;
+    const active = r.enabled && !state.allPaused;
+    const total = r.interval * 60;
+    const frac = active ? 1 - r.remaining / total : 0;
+    const circle = document.querySelector(`[data-ring="${id}"]`);
+    if (circle) circle.setAttribute('stroke-dashoffset', String(C * (1 - Math.min(1, Math.max(0, frac)))));
+    const countEl = document.querySelector(`[data-count="${id}"]`);
+    if (countEl) {
+      countEl.textContent = active ? 'Em ' + fmtCd(r.remaining) : (r.enabled ? 'pausado' : 'desligado');
+    }
+  });
+}
+function tickPomo(){
+  const p = state.pomo;
+  const total = (p.phase === 'Foco' ? p.focus : p.phase === 'Pausa curta' ? p.short : p.long) * 60;
+  const timerEl = document.querySelector('[data-pomo-timer]');
+  if (timerEl) timerEl.textContent = fmtCd(p.left);
+  const bar = document.querySelector('[data-pomo-bar]');
+  if (bar) {
+    const R = 100, C = 2 * Math.PI * R;
+    const frac = 1 - p.left / total;
+    bar.setAttribute('stroke-dashoffset', String(C * (1 - Math.max(0, Math.min(1, frac)))));
+  }
 }
 
 /* ---------- New reminder dialog ---------- */
@@ -477,9 +573,22 @@ function openDialog(){
   });
   document.getElementById('newTitle').value = '';
   scrim.classList.add('show');
+  document.addEventListener('keydown', onDialogKey);
+  setTimeout(() => document.getElementById('newTitle').focus(), 0);
 }
+function closeDialog(){
+  document.getElementById('scrim').classList.remove('show');
+  document.removeEventListener('keydown', onDialogKey);
+  document.getElementById('fab').focus();
+}
+function onDialogKey(e){
+  if (e.key === 'Escape') closeDialog();
+}
+document.getElementById('scrim').addEventListener('click', (e) => {
+  if (e.target.id === 'scrim') closeDialog();
+});
 document.getElementById('fab').onclick = openDialog;
-document.getElementById('cancelNew').onclick = () => document.getElementById('scrim').classList.remove('show');
+document.getElementById('cancelNew').onclick = closeDialog;
 document.getElementById('newMin').oninput = (e) => {
   document.getElementById('newMinLabel').textContent = fmtInterval(Number(e.target.value));
 };
@@ -496,7 +605,7 @@ document.getElementById('createNew').onclick = () => {
     color:COLORS[state.settings.color].hex,
     remaining:mins*60,
   });
-  document.getElementById('scrim').classList.remove('show');
+  closeDialog();
   render();
 };
 
@@ -507,6 +616,11 @@ setInterval(() => {
 }, 1000);
 
 setInterval(() => {
+  if (state.day !== localToday()){
+    state.day = localToday();
+    state.todayDone = 0;
+    render(true);
+  }
   if (state.tab === 'home'){
     let changed = false;
     state.reminders.forEach(r => {
@@ -516,17 +630,21 @@ setInterval(() => {
         if (r.remaining === 0){
           r.remaining = r.interval * 60;
           state.todayDone++;
+          renderAppBar();
         }
       }
     });
-    if (changed) render(true);
+    if (changed) tickHome();
   } else if (state.tab === 'pomo' && state.pomo.running){
     const p = state.pomo;
     if (p.left > 0) p.left--;
     if (p.left === 0) advancePomo();
-    else render(true);
+    else tickPomo();
   }
 }, 1000);
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+window.addEventListener('pagehide', save);
 
 document.getElementById('clock').textContent =
   String(new Date().getHours()).padStart(2,'0') + ':' + String(new Date().getMinutes()).padStart(2,'0');
