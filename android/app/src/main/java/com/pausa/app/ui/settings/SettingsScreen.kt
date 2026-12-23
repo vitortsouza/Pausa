@@ -1,7 +1,11 @@
 package com.pausa.app.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,33 +17,36 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,15 +58,37 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
-    var syncUrl by remember { mutableStateOf(settings.syncWorkerUrl) }
+    var syncOk by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var syncUrl by remember(settings.syncWorkerUrl) { mutableStateOf(settings.syncWorkerUrl) }
     var syncEmail by remember { mutableStateOf("") }
     var syncPassword by remember { mutableStateOf("") }
+    var quietFrom by remember { mutableFloatStateOf(settings.quietFromHour.toFloat()) }
+    var quietUntil by remember { mutableFloatStateOf(settings.quietUntilHour.toFloat()) }
+    LaunchedEffect(settings.quietFromHour) { quietFrom = settings.quietFromHour.toFloat() }
+    LaunchedEffect(settings.quietUntilHour) { quietUntil = settings.quietUntilHour.toFloat() }
+
+    fun runSync(block: suspend () -> SyncOutcome) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            try {
+                val outcome = block()
+                syncOk = outcome.ok
+                syncMessage = outcome.message
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             runCatching {
                 val json = viewModel.exportBackupJson()
                 context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                    ?: error("não foi possível abrir o arquivo")
             }.onSuccess { message = "Backup exportado" }
                 .onFailure { message = "Falha ao exportar: ${it.message}" }
         }
@@ -67,12 +96,15 @@ fun SettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                val ok = viewModel.importBackupJson(text)
-                if (!ok) error("import failed")
-            }.onSuccess { message = "Backup importado" }
-                .onFailure { message = "Falha ao importar: ${it.message}" }
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("não foi possível ler o arquivo")
+            }.getOrElse {
+                message = "Falha ao importar: ${it.message}"
+                return@launch
+            }
+            val error = viewModel.importBackupJsonChecked(text)
+            message = if (error == null) "Backup importado" else "Falha ao importar: $error"
         }
     }
 
@@ -106,17 +138,19 @@ fun SettingsScreen(
             )
 
             if (settings.quietEnabled) {
-                Text("Início: ${settings.quietFromHour}h", style = MaterialTheme.typography.bodySmall)
+                Text("Início: ${quietFrom.toInt()}h", style = MaterialTheme.typography.bodySmall)
                 Slider(
-                    value = settings.quietFromHour.toFloat(),
-                    onValueChange = { viewModel.setQuietHours(it.toInt(), settings.quietUntilHour) },
+                    value = quietFrom,
+                    onValueChange = { quietFrom = it },
+                    onValueChangeFinished = { viewModel.setQuietHours(quietFrom.toInt(), settings.quietUntilHour) },
                     valueRange = 0f..23f,
                     steps = 22,
                 )
-                Text("Fim: ${settings.quietUntilHour}h", style = MaterialTheme.typography.bodySmall)
+                Text("Fim: ${quietUntil.toInt()}h", style = MaterialTheme.typography.bodySmall)
                 Slider(
-                    value = settings.quietUntilHour.toFloat(),
-                    onValueChange = { viewModel.setQuietHours(settings.quietFromHour, it.toInt()) },
+                    value = quietUntil,
+                    onValueChange = { quietUntil = it },
+                    onValueChangeFinished = { viewModel.setQuietHours(settings.quietFromHour, quietUntil.toInt()) },
                     valueRange = 0f..23f,
                     steps = 22,
                 )
@@ -183,6 +217,8 @@ fun SettingsScreen(
                 onValueChange = { syncUrl = it },
                 label = { Text("URL do Worker") },
                 singleLine = true,
+                enabled = !busy,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -190,36 +226,82 @@ fun SettingsScreen(
                 onValueChange = { syncEmail = it },
                 label = { Text("Email") },
                 singleLine = true,
+                enabled = !busy,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = syncPassword,
                 onValueChange = { syncPassword = it },
-                label = { Text("Senha") },
+                label = { Text("Senha (mínimo 8 caracteres)") },
                 singleLine = true,
+                enabled = !busy,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    scope.launch {
-                        viewModel.setSyncWorkerUrl(syncUrl.trim())
-                        syncMessage = viewModel.syncRegister(syncEmail.trim(), syncPassword)
-                    }
-                }) { Text("Criar conta") }
-                OutlinedButton(onClick = {
-                    scope.launch {
-                        viewModel.setSyncWorkerUrl(syncUrl.trim())
-                        syncMessage = viewModel.syncLogin(syncEmail.trim(), syncPassword)
-                    }
-                }) { Text("Entrar") }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        runSync {
+                            viewModel.setSyncWorkerUrl(syncUrl.trim())
+                            viewModel.syncRegister(syncEmail.trim(), syncPassword)
+                        }
+                    },
+                ) { Text("Criar conta") }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        runSync {
+                            viewModel.setSyncWorkerUrl(syncUrl.trim())
+                            viewModel.syncLogin(syncEmail.trim(), syncPassword)
+                        }
+                    },
+                ) { Text("Entrar") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncUpload() } }, modifier = Modifier.weight(1f)) { Text("Enviar") }
-                OutlinedButton(onClick = { scope.launch { syncMessage = viewModel.syncDownload() } }, modifier = Modifier.weight(1f)) { Text("Baixar") }
-                OutlinedButton(onClick = { scope.launch { viewModel.syncLogout(); syncMessage = "Desconectado" } }, modifier = Modifier.weight(1f)) { Text("Sair") }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = { runSync { viewModel.syncUpload() } },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Enviar") }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = { runSync { viewModel.syncDownload() } },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Baixar") }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        runSync {
+                            viewModel.syncLogout()
+                            SyncOutcome(true, "Desconectado")
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Sair") }
             }
-            syncMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            Text("Token: ${if (settings.syncToken != null) "conectado" else "desconectado"}", style = MaterialTheme.typography.bodySmall)
+            if (busy) {
+                Text("Aguarde…", style = MaterialTheme.typography.bodySmall)
+            }
+            syncMessage?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (syncOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
+            }
+            Text(
+                "Token: ${if (settings.syncToken != null) "conectado" else "desconectado"}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (settings.lastSyncEpochMs > 0L) {
+                Text(
+                    "Último sync: ${DateFormat.getDateTimeInstance().format(Date(settings.lastSyncEpochMs))}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
 
             OutlinedButton(
                 onClick = { exportLauncher.launch("pausa-backup.json") },
@@ -260,7 +342,7 @@ private fun SettingToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = androidx.compose.material3.SwitchDefaults.colors(
+            colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                 uncheckedThumbColor = MaterialTheme.colorScheme.outline,
@@ -269,4 +351,3 @@ private fun SettingToggleRow(
         )
     }
 }
-

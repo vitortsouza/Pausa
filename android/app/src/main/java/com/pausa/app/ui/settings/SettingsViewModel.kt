@@ -5,20 +5,23 @@ import androidx.lifecycle.viewModelScope
 import com.pausa.app.data.AppSettings
 import com.pausa.app.data.PausaDatabase
 import com.pausa.app.data.PomodoroDataStore
-import com.pausa.app.data.Reminder
 import com.pausa.app.data.ReminderDao
 import com.pausa.app.data.SettingsDataStore
+import com.pausa.app.data.backup.BackupPayload
 import com.pausa.app.data.backup.BackupSerializer
 import com.pausa.app.data.backup.CloudflareSyncClient
 import com.pausa.app.data.backup.SyncResult
 import com.pausa.app.platform.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+
+/** Result shown in the UI with a clear success/error flag. */
+data class SyncOutcome(val ok: Boolean, val message: String)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -72,70 +75,99 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsStore.setOnboardingDone() }
     }
 
-    suspend fun exportBackupJson(): String {
+    private suspend fun buildBackup(): BackupPayload {
         val reminders = dao.observeAll().first()
         val settings = settingsStore.settings.first()
         val pomodoroConfig = pomodoroStore.config.first()
-        return BackupSerializer.toJson(
-            com.pausa.app.data.backup.BackupPayload(
-                reminders = reminders,
-                settings = settings,
-                pomodoroConfig = pomodoroConfig,
-            ),
+        return BackupPayload(
+            reminders = reminders,
+            settings = settings,
+            pomodoroConfig = pomodoroConfig,
         )
     }
 
-    suspend fun syncRegister(email: String, password: String): String {
+    suspend fun exportBackupJson(): String = BackupSerializer.toJson(buildBackup())
+
+    suspend fun syncRegister(email: String, password: String): SyncOutcome {
         val url = settingsStore.settings.first().syncWorkerUrl
         return when (val r = syncClient.register(url, email, password)) {
             is SyncResult.Success -> {
                 r.token?.let { settingsStore.setSyncToken(it) }
-                "Conta criada"
+                SyncOutcome(true, "Conta criada")
             }
-            is SyncResult.Error -> r.message
+            is SyncResult.Error -> SyncOutcome(false, r.message)
+            SyncResult.Unauthorized -> SyncOutcome(false, "Não autorizado")
         }
     }
 
-    suspend fun syncLogin(email: String, password: String): String {
+    suspend fun syncLogin(email: String, password: String): SyncOutcome {
         val url = settingsStore.settings.first().syncWorkerUrl
         return when (val r = syncClient.login(url, email, password)) {
             is SyncResult.Success -> {
                 r.token?.let { settingsStore.setSyncToken(it) }
-                "Login OK"
+                SyncOutcome(true, "Login OK")
             }
-            is SyncResult.Error -> r.message
+            is SyncResult.Error -> SyncOutcome(false, r.message)
+            SyncResult.Unauthorized -> SyncOutcome(false, "Email ou senha inválidos")
         }
     }
 
-    suspend fun syncUpload(): String {
+    suspend fun syncUpload(): SyncOutcome {
         val s = settingsStore.settings.first()
-        val token = s.syncToken ?: return "Faça login primeiro"
-        val json = exportBackupJson()
-        return when (val r = syncClient.uploadBackup(s.syncWorkerUrl, token, json)) {
-            is SyncResult.Success -> "Backup enviado"
-            is SyncResult.Error -> r.message
+        val token = s.syncToken ?: return SyncOutcome(false, "Faça login primeiro")
+        val payload = buildBackup()
+        val json = BackupSerializer.toJson(payload)
+        return when (val r = syncClient.uploadBackup(s.syncWorkerUrl, token, json, payload.updatedAtUtcMs)) {
+            is SyncResult.Success -> {
+                settingsStore.setLastSyncAt(System.currentTimeMillis())
+                SyncOutcome(true, "Backup enviado")
+            }
+            is SyncResult.Error -> SyncOutcome(false, r.message)
+            SyncResult.Unauthorized -> {
+                settingsStore.setSyncToken(null)
+                SyncOutcome(false, "Sessão expirada. Entre novamente.")
+            }
         }
     }
 
-    suspend fun syncDownload(): String {
+    suspend fun syncDownload(): SyncOutcome {
         val s = settingsStore.settings.first()
-        val token = s.syncToken ?: return "Faça login primeiro"
+        val token = s.syncToken ?: return SyncOutcome(false, "Faça login primeiro")
         return when (val r = syncClient.downloadBackup(s.syncWorkerUrl, token)) {
             is SyncResult.Success -> {
-                val body = r.backupJson ?: return "Resposta vazia"
-                if (importBackupJson(body)) "Backup importado" else "Falha ao importar"
+                val body = r.backupJson ?: return SyncOutcome(false, "Resposta vazia")
+                val result = importBackupJsonChecked(body)
+                if (result == null) {
+                    settingsStore.setLastSyncAt(System.currentTimeMillis())
+                    SyncOutcome(true, "Backup importado")
+                } else {
+                    SyncOutcome(false, result)
+                }
             }
-            is SyncResult.Error -> r.message
+            is SyncResult.Error -> SyncOutcome(false, r.message)
+            SyncResult.Unauthorized -> {
+                settingsStore.setSyncToken(null)
+                SyncOutcome(false, "Sessão expirada. Entre novamente.")
+            }
         }
     }
 
     suspend fun syncLogout() {
+        val s = settingsStore.settings.first()
+        val token = s.syncToken
+        if (token != null) {
+            // Best effort: clear local session even if the server is unreachable.
+            syncClient.logout(s.syncWorkerUrl, token)
+        }
         settingsStore.setSyncToken(null)
     }
 
     suspend fun setSyncWorkerUrl(url: String) = settingsStore.setSyncWorkerUrl(url)
 
-    suspend fun importBackupJson(json: String): Boolean = runCatching {
+    suspend fun importBackupJson(json: String): Boolean = importBackupJsonChecked(json) == null
+
+    /** Returns null on success or a human-readable error message on failure. */
+    suspend fun importBackupJsonChecked(json: String): String? = runCatching {
         val payload = BackupSerializer.fromJson(json)
         payload.reminders.forEach { r ->
             val next = if (r.enabled) scheduler.schedule(r) else 0L
@@ -149,5 +181,5 @@ class SettingsViewModel @Inject constructor(
         settingsStore.setPrimaryColorIndex(payload.settings.primaryColorIndex)
         settingsStore.setAppIconIndex(payload.settings.appIconIndex)
         pomodoroStore.saveConfig(payload.pomodoroConfig)
-    }.isSuccess
+    }.exceptionOrNull()?.message ?: "Formato de backup inválido"
 }

@@ -6,3 +6,10 @@ compatibility_date = "2024-12-01"
 binding = "DB"
 database_name = "pausa-sync"
 database_id = "f35290e3-bc56-4639-9ea6-7055a773a430"
+
+[triggers]
+crons = ["0 4 * * *"]
+
+# Optional: allow one web origin via CORS. Leave empty for native-only use.
+# [vars]
+# ALLOWED_ORIGIN = "https://vitortsouza.github.io"
