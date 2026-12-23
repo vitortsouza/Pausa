@@ -1,5 +1,6 @@
 package com.pausa.app.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -36,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pausa.app.data.Reminder
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,6 +100,8 @@ fun HomeScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { WeeklyHistoryCard(state.weekCounts) }
+
             items(state.reminders, key = { it.id }) { reminder ->
                 ReminderCard(
                     reminder = reminder,
@@ -122,6 +129,49 @@ fun HomeScreen(
 }
 
 @Composable
+private fun WeeklyHistoryCard(days: List<DayCount>) {
+    if (days.isEmpty()) return
+    val max = days.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Últimos 7 dias", fontWeight = FontWeight.SemiBold)
+            Text(
+                "${days.sumOf { it.count }} pausas concluídas",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                days.forEach { d ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(d.count.toString(), style = MaterialTheme.typography.labelSmall)
+                        Box(
+                            modifier = Modifier
+                                .padding(vertical = 2.dp)
+                                .width(18.dp)
+                                .height((8 + 40 * d.count / max).dp)
+                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
+                        )
+                        Text(
+                            d.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ReminderCard(
     reminder: Reminder,
     nowMs: Long,
@@ -131,6 +181,7 @@ private fun ReminderCard(
     onDelete: (() -> Unit)? = null,
 ) {
     var editing by remember { mutableStateOf(false) }
+    var sliderValue by remember(reminder.intervalMinutes) { mutableFloatStateOf(reminder.intervalMinutes.toFloat()) }
 
     val totalMs = reminder.intervalMinutes * 60_000L
     val remainingMs = if (reminder.enabled && !allPaused && reminder.nextTriggerAt > nowMs) {
@@ -198,9 +249,15 @@ private fun ReminderCard(
 
             if (editing) {
                 Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "A cada ${formatMinutes(sliderValue.roundToInt().coerceIn(1, 480))}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Slider(
-                    value = reminder.intervalMinutes.toFloat(),
-                    onValueChange = { onIntervalChange(it.roundToInt()) },
+                    value = sliderValue,
+                    onValueChange = { sliderValue = it },
+                    onValueChangeFinished = { onIntervalChange(sliderValue.roundToInt().coerceIn(1, 480)) },
                     valueRange = 1f..480f,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,7 +282,12 @@ private fun formatMinutes(minutes: Int): String = when {
 
 private fun formatCountdown(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    val min = totalSec / 60
+    val h = totalSec / 3600
+    val min = (totalSec % 3600) / 60
     val sec = totalSec % 60
-    return "%02d:%02d".format(min, sec)
+    return if (h > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", h, min, sec)
+    } else {
+        String.format(Locale.US, "%02d:%02d", min, sec)
+    }
 }

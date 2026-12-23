@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pausa.app.ui.home.HomeScreen
@@ -61,19 +62,19 @@ class MainActivity : ComponentActivity() {
                                     selected = tab == 0,
                                     onClick = { tab = 0 },
                                     icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                    label = { Text("Início") },
+                                    label = { Text(stringResource(R.string.nav_home)) },
                                 )
                                 NavigationBarItem(
                                     selected = tab == 1,
                                     onClick = { tab = 1 },
                                     icon = { Icon(Icons.Default.Timer, contentDescription = null) },
-                                    label = { Text("Pomodoro") },
+                                    label = { Text(stringResource(R.string.nav_pomodoro)) },
                                 )
                                 NavigationBarItem(
                                     selected = tab == 2,
                                     onClick = { tab = 2 },
                                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    label = { Text("Ajustes") },
+                                    label = { Text(stringResource(R.string.nav_settings)) },
                                 )
                             }
                         },

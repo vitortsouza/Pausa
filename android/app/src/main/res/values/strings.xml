@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pausaí</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_pomodoro">Pomodoro</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="onboarding_title">🌿 Pausa</string>
+    <string name="onboarding_subtitle">Lembretes leves para descansar os olhos, beber água e se alongar — mesmo com o app fechado.</string>
+    <string name="onboarding_allow_notifications">1. Permitir notificações</string>
+    <string name="onboarding_notifications_granted">✓ Notificações permitidas</string>
+    <string name="onboarding_allow_exact_alarm">2. Permitir alarmes exatos</string>
+    <string name="onboarding_exact_alarm_granted">✓ Alarmes exatos permitidos</string>
+    <string name="onboarding_start">Começar</string>
 </resources>

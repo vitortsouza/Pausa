@@ -41,6 +41,7 @@ class BootReceiver : BroadcastReceiver() {
                         dao.update(r.copy(nextTriggerAt = nextAt))
                     }
                 }
+                runCatching { PausaWidgetUpdater.update(context) }
             } catch (t: Throwable) {
                 Log.e("PausaBoot", "Failed to reschedule reminders", t)
             } finally {

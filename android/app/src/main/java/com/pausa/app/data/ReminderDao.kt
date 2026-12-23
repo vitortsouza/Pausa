@@ -28,10 +28,24 @@ interface ReminderDao {
     @Query("DELETE FROM reminders WHERE id NOT IN (:ids)")
     suspend fun deleteNotIn(ids: List<String>)
 
+    @Query("DELETE FROM pause_logs")
+    suspend fun deleteAllLogs()
+
+    @Insert
+    suspend fun insertLogs(logs: List<PauseLog>)
+
+    @Query("SELECT * FROM pause_logs WHERE atEpochMs >= :since ORDER BY atEpochMs DESC LIMIT 5000")
+    suspend fun getLogsSince(since: Long): List<PauseLog>
+
+    @Query("SELECT * FROM pause_logs WHERE atEpochMs >= :since ORDER BY atEpochMs ASC")
+    fun observeLogsSince(since: Long): Flow<List<PauseLog>>
+
     @Transaction
-    suspend fun restore(reminders: List<Reminder>, ids: List<String>) {
+    suspend fun restore(reminders: List<Reminder>, ids: List<String>, logs: List<PauseLog> = emptyList()) {
         deleteNotIn(ids)
         reminders.forEach { upsert(it) }
+        deleteAllLogs()
+        if (logs.isNotEmpty()) insertLogs(logs)
     }
 
     @Query("DELETE FROM reminders WHERE id = :id AND builtin = 0")

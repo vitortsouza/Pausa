@@ -1,6 +1,8 @@
 package com.pausa.app.data.backup
 
 import com.pausa.app.data.AppSettings
+import com.pausa.app.data.PauseAction
+import com.pausa.app.data.PauseLog
 import com.pausa.app.data.PomodoroConfig
 import com.pausa.app.data.Reminder
 import org.json.JSONArray
@@ -12,14 +14,17 @@ data class BackupPayload(
     val reminders: List<Reminder>,
     val settings: AppSettings,
     val pomodoroConfig: PomodoroConfig,
+    val logs: List<PauseLog> = emptyList(),
 )
 
 object BackupSerializer {
 
-    const val SCHEMA_VERSION = 1
+    /** v2 adds pause history (logs). v1 backups remain readable. */
+    const val SCHEMA_VERSION = 2
     private const val MIN_SCHEMA_VERSION = 1
     private val BUILTIN_IDS = setOf("eyes", "water", "stretch")
     private val ID_REGEX = Regex("^[A-Za-z0-9_-]{1,64}$")
+    private const val MAX_LOGS = 5000
 
     fun toJson(payload: BackupPayload): String {
         val root = JSONObject().apply {
@@ -68,6 +73,20 @@ object BackupSerializer {
                     put("cyclesUntilLong", payload.pomodoroConfig.cyclesUntilLong)
                 },
             )
+            put(
+                "logs",
+                JSONArray().apply {
+                    payload.logs.forEach { l ->
+                        put(
+                            JSONObject().apply {
+                                put("reminderId", l.reminderId)
+                                put("atEpochMs", l.atEpochMs)
+                                put("action", l.action.name)
+                            },
+                        )
+                    }
+                },
+            )
         }
         return root.toString(2)
     }
@@ -113,6 +132,21 @@ object BackupSerializer {
         }
         if (reminders.isEmpty()) throw IllegalArgumentException("Backup inválido: nenhum lembrete")
 
+        val logsArr = root.optJSONArray("logs")
+        val logs = buildList {
+            if (logsArr != null) {
+                for (i in 0 until minOf(logsArr.length(), MAX_LOGS)) {
+                    val o = logsArr.optJSONObject(i) ?: continue
+                    val reminderId = o.optString("reminderId").takeIf { ID_REGEX.matches(it) } ?: continue
+                    val at = o.optLong("atEpochMs", 0L)
+                    if (at <= 0L) continue
+                    val action = runCatching { PauseAction.valueOf(o.optString("action")) }
+                        .getOrDefault(PauseAction.DONE)
+                    add(PauseLog(id = 0L, reminderId = reminderId, atEpochMs = at, action = action))
+                }
+            }
+        }
+
         val s = root.optJSONObject("settings") ?: JSONObject()
         val p = root.optJSONObject("pomodoroConfig") ?: JSONObject()
         return BackupPayload(
@@ -136,6 +170,7 @@ object BackupSerializer {
                 longBreakMin = p.optInt("longBreakMin", 15).coerceIn(1, 90),
                 cyclesUntilLong = p.optInt("cyclesUntilLong", 4).coerceIn(2, 8),
             ),
+            logs = logs,
         )
     }
 }

@@ -14,17 +14,35 @@ android {
         applicationId = "com.pausa.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.2.0"
+        versionCode = 6
+        versionName = "1.3.0"
+    }
+
+    // Release signing is optional: set PAUSA_KEYSTORE, PAUSA_KEYSTORE_PASSWORD,
+    // PAUSA_KEY_ALIAS and PAUSA_KEY_PASSWORD in the environment to sign releases.
+    val keystorePath: String? = System.getenv("PAUSA_KEYSTORE")
+    signingConfigs {
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("PAUSA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PAUSA_KEY_ALIAS")
+                keyPassword = System.getenv("PAUSA_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (!keystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

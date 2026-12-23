@@ -7,6 +7,7 @@ import com.pausa.app.data.PausaDatabase
 import com.pausa.app.data.PomodoroDataStore
 import com.pausa.app.data.ReminderDao
 import com.pausa.app.data.SettingsDataStore
+import com.pausa.app.data.backup.BackupCipher
 import com.pausa.app.data.backup.BackupPayload
 import com.pausa.app.data.backup.BackupSerializer
 import com.pausa.app.data.backup.CloudflareSyncClient
@@ -84,6 +85,7 @@ class SettingsViewModel @Inject constructor(
             reminders = reminders,
             settings = settings,
             pomodoroConfig = pomodoroConfig,
+            logs = dao.getLogsSince(0L),
         )
     }
 
@@ -117,7 +119,7 @@ class SettingsViewModel @Inject constructor(
         val s = settingsStore.settings.first()
         val token = s.syncToken ?: return SyncOutcome(false, "Faça login primeiro")
         val payload = buildBackup()
-        val json = BackupSerializer.toJson(payload)
+        val json = BackupCipher.encrypt(BackupSerializer.toJson(payload), token)
         return when (val r = syncClient.uploadBackup(s.syncWorkerUrl, token, json, payload.updatedAtUtcMs)) {
             is SyncResult.Success -> {
                 settingsStore.setLastSyncAt(System.currentTimeMillis())
@@ -137,7 +139,12 @@ class SettingsViewModel @Inject constructor(
         return when (val r = syncClient.downloadBackup(s.syncWorkerUrl, token)) {
             is SyncResult.Success -> {
                 val body = r.backupJson ?: return SyncOutcome(false, "Resposta vazia")
-                val result = importBackupJsonChecked(body)
+                val plain = try {
+                    BackupCipher.decrypt(body, token)
+                } catch (e: Exception) {
+                    return SyncOutcome(false, "Não foi possível descriptografar o backup")
+                }
+                val result = importBackupJsonChecked(plain)
                 if (result == null) {
                     settingsStore.setLastSyncAt(System.currentTimeMillis())
                     SyncOutcome(true, "Backup importado")
@@ -178,7 +185,7 @@ class SettingsViewModel @Inject constructor(
             val previous = dao.observeAll().first()
             val imported = payload.reminders.map { it.copy(nextTriggerAt = 0L) }
             // 1) Replace the table atomically (row + delete stale) without alarms yet.
-            dao.restore(imported, imported.map { it.id })
+            dao.restore(imported, imported.map { it.id }, payload.logs)
             // 2) Cancel alarms for reminders that disappeared from the backup.
             val importedIds = imported.map { it.id }.toSet()
             previous.map { it.id }.filter { it !in importedIds }.forEach { scheduler.cancel(it) }

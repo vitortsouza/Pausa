@@ -2,6 +2,8 @@ package com.pausa.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pausa.app.data.PauseAction
+import com.pausa.app.data.PauseLog
 import com.pausa.app.data.Reminder
 import com.pausa.app.data.ReminderDao
 import com.pausa.app.data.SettingsDataStore
@@ -15,17 +17,25 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 import javax.inject.Inject
+
+data class DayCount(val label: String, val count: Int)
 
 data class HomeUiState(
     val reminders: List<Reminder> = emptyList(),
     val todayDoneCount: Int = 0,
     val allPaused: Boolean = false,
     val nowMs: Long = System.currentTimeMillis(),
+    val weekCounts: List<DayCount> = emptyList(),
 )
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -38,11 +48,15 @@ class HomeViewModel @Inject constructor(
 
     private val tickerMs = MutableStateFlow(System.currentTimeMillis())
 
+    @Volatile
+    private var collecting = false
+
     init {
         viewModelScope.launch {
             while (true) {
                 delay(1_000L)
-                tickerMs.value = System.currentTimeMillis()
+                // Only tick while the screen is collecting; avoids 1 Hz recomposition in background.
+                if (collecting) tickerMs.value = System.currentTimeMillis()
             }
         }
     }
@@ -60,20 +74,26 @@ class HomeViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<HomeUiState> = dayStartMs.flatMapLatest<Long, HomeUiState> { start ->
+        val weekLogs = dao.observeLogsSince(start - 6 * DAY_MS)
         combine(
             dao.observeAll(),
             dao.observeTodayDoneCount(start),
             settingsStore.settings,
             tickerMs,
-        ) { reminders, doneCount, settings, now ->
+            weekLogs,
+        ) { reminders, doneCount, settings, now, logs ->
             HomeUiState(
                 reminders = reminders,
                 todayDoneCount = doneCount,
                 allPaused = settings.allPaused,
                 nowMs = now,
+                weekCounts = buildWeekCounts(logs, ZoneId.systemDefault()),
             )
         }
-    }.stateIn(
+    }
+        .onStart { collecting = true }
+        .onCompletion { collecting = false }
+        .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HomeUiState(),
@@ -127,6 +147,24 @@ class HomeViewModel @Inject constructor(
     fun toggleAllPaused() {
         viewModelScope.launch {
             settingsStore.setAllPaused(!uiState.value.allPaused)
+        }
+    }
+
+    companion object {
+        private const val DAY_MS = 86_400_000L
+
+        fun buildWeekCounts(logs: List<PauseLog>, zone: ZoneId): List<DayCount> {
+            val today = LocalDate.now(zone)
+            val byDay = logs.filter { it.action == PauseAction.DONE }
+                .groupingBy { Instant.ofEpochMilli(it.atEpochMs).atZone(zone).toLocalDate() }
+                .eachCount()
+            return (6 downTo 0).map { offset ->
+                val day = today.minusDays(offset.toLong())
+                DayCount(
+                    label = day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.forLanguageTag("pt-BR")),
+                    count = byDay[day] ?: 0,
+                )
+            }
         }
     }
 }

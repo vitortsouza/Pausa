@@ -45,6 +45,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val nextAt = scheduler.schedule(reminder)
                 dao.update(reminder.copy(nextTriggerAt = nextAt))
+                runCatching { PausaWidgetUpdater.update(context) }
             } catch (t: Throwable) {
                 Log.e("PausaReminder", "Reminder receiver failed for $id", t)
             } finally {

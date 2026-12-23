@@ -120,5 +120,12 @@ fun PomodoroScreen(
 
 private fun formatMmSs(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    return "%02d:%02d".format(totalSec / 60, totalSec % 60)
+    val h = totalSec / 3600
+    val m = (totalSec % 3600) / 60
+    val s = totalSec % 60
+    return if (h > 0) {
+        java.lang.String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s)
+    } else {
+        java.lang.String.format(java.util.Locale.US, "%02d:%02d", m, s)
+    }
 }

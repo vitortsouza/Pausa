@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.pausa.app.data.PausaDatabase
 import com.pausa.app.data.ReminderDao
+import com.pausa.app.data.backup.WeeklyBackupWorker
 import com.pausa.app.platform.ReminderReconcileWorker
 import com.pausa.app.platform.ReminderScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -25,6 +26,7 @@ class PausaApp : Application() {
         super.onCreate()
         // Watchdog: re-arms lost alarms every 15 minutes.
         ReminderReconcileWorker.schedule(this)
+        WeeklyBackupWorker.schedule(this)
         appScope.launch {
             runCatching { rescheduleOnStart() }
                 .onFailure { Log.e(TAG, "Failed to reschedule reminders on start", it) }

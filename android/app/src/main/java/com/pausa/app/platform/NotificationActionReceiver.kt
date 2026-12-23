@@ -39,6 +39,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         notifier.cancel(id)
                     }
                 }
+                runCatching { PausaWidgetUpdater.update(context) }
             } catch (t: Throwable) {
                 Log.e("PausaAction", "Notification action failed", t)
             } finally {
