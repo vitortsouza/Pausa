@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.pausa.app.data.PomodoroDataStore
 import com.pausa.app.data.ReminderDao
+import com.pausa.app.data.SettingsDataStore
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ class PomodoroReceiver : BroadcastReceiver() {
     @Inject lateinit var notifier: NotificationHelper
     @Inject lateinit var dao: ReminderDao
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var settingsStore: SettingsDataStore
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != PomodoroAlarm.ACTION) return
@@ -29,7 +31,7 @@ class PomodoroReceiver : BroadcastReceiver() {
                 if (!st.running) return@launch
                 val now = System.currentTimeMillis()
                 if (st.endsAtMs > now) return@launch
-                performPhaseAdvance(context, store, notifier, true, dao, scheduler)
+                performPhaseAdvance(context, store, notifier, true, settingsStore, dao, scheduler)
             } finally {
                 pendingResult.finish()
             }

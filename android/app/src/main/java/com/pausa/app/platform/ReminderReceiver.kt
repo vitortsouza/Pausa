@@ -5,12 +5,12 @@ import android.content.Context
 import android.content.Intent
 import com.pausa.app.data.ReminderDao
 import com.pausa.app.data.SettingsDataStore
+import com.pausa.app.domain.QuietHours
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.time.LocalTime
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -31,8 +31,12 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (!reminder.enabled) return@launch
 
                 val settings = settingsStore.settings.first()
-                val inQuietHours = settings.quietEnabled &&
-                    isWithinQuietHours(LocalTime.now().hour, settings.quietFromHour, settings.quietUntilHour)
+                val inQuietHours = QuietHours.isQuiet(
+                    epochMs = System.currentTimeMillis(),
+                    enabled = settings.quietEnabled,
+                    fromHour = settings.quietFromHour,
+                    untilHour = settings.quietUntilHour,
+                )
 
                 if (!settings.allPaused && !inQuietHours) {
                     notifier.showReminder(reminder, settings.soundEnabled, settings.vibrateEnabled)
@@ -46,11 +50,4 @@ class ReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun isWithinQuietHours(hour: Int, from: Int, until: Int): Boolean {
-        return if (from < until) {
-            hour in from until until
-        } else {
-            hour >= from || hour < until
-        }
-    }
 }

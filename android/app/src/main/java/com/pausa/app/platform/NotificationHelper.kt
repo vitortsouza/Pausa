@@ -21,25 +21,57 @@ class NotificationHelper @Inject constructor(
         createChannels()
     }
 
+    /**
+     * On Android 8+ sound and vibration are controlled by the channel, not by the notification.
+     * Each base type gets 4 channel variants so the in-app sound/vibration settings really work.
+     */
     private fun createChannels() {
-        val channels = listOf(
-            NotificationChannel("eyes", "Olhos", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel("water", "Água", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel("stretch", "Alongamento", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel("custom", "Personalizados", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel("pomodoro", "Pomodoro", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel("focus_ongoing", "Foco em andamento", NotificationManager.IMPORTANCE_LOW).apply {
-                setSound(null, null)
-                enableVibration(false)
-            },
-        )
+        // Remove channels created by versions <= 1.2.0.
+        listOf("eyes", "water", "stretch", "custom", "pomodoro").forEach {
+            notificationManager.deleteNotificationChannel(it)
+        }
+        val bases = listOf("reminders" to "Lembretes", "pomodoro" to "Pomodoro")
+        val channels = buildList {
+            bases.forEach { (base, name) ->
+                add(NotificationChannel("${base}_alert", "$name (som e vibração)", NotificationManager.IMPORTANCE_HIGH))
+                add(
+                    NotificationChannel("${base}_sound", "$name (som)", NotificationManager.IMPORTANCE_HIGH).apply {
+                        enableVibration(false)
+                    },
+                )
+                add(
+                    NotificationChannel("${base}_vibrate", "$name (vibração)", NotificationManager.IMPORTANCE_HIGH).apply {
+                        setSound(null, null)
+                    },
+                )
+                add(
+                    NotificationChannel("${base}_silent", "$name (silencioso)", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        setSound(null, null)
+                        enableVibration(false)
+                    },
+                )
+            }
+            add(
+                NotificationChannel("focus_ongoing", "Foco em andamento", NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                },
+            )
+        }
         notificationManager.createNotificationChannels(channels)
+    }
+
+    internal fun channelFor(base: String, sound: Boolean, vibrate: Boolean): String = when {
+        sound && vibrate -> "${base}_alert"
+        sound -> "${base}_sound"
+        vibrate -> "${base}_vibrate"
+        else -> "${base}_silent"
     }
 
     fun showReminder(reminder: Reminder, soundEnabled: Boolean = true, vibrateEnabled: Boolean = true) {
         val effectiveSound = soundEnabled && reminder.sound
         val effectiveVibrate = vibrateEnabled && reminder.vibrate
-        val channelId = if (reminder.builtin) reminder.id else "custom"
+        val channelId = channelFor("reminders", effectiveSound, effectiveVibrate)
         val notifId = reminder.id.hashCode()
 
         val openIntent = PendingIntent.getActivity(
@@ -58,8 +90,6 @@ class NotificationHelper @Inject constructor(
             .setContentText(reminder.message)
             .setContentIntent(openIntent)
             .setAutoCancel(true)
-            .setSound(if (effectiveSound) android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION) else null)
-            .setVibrate(if (effectiveVibrate) longArrayOf(0L, 250L, 250L, 250L) else longArrayOf(0L))
             .addAction(0, "Feito", doneIntent)
             .addAction(0, "Adiar 5 min", snoozeIntent)
             .build()
@@ -85,8 +115,14 @@ class NotificationHelper @Inject constructor(
         notificationManager.cancel(POMODORO_ONGOING_ID)
     }
 
-    fun showPomodoroPhaseAlert(title: String, message: String) {
-        val notification = NotificationCompat.Builder(context, "pomodoro")
+    fun showPomodoroPhaseAlert(
+        title: String,
+        message: String,
+        soundEnabled: Boolean = true,
+        vibrateEnabled: Boolean = true,
+    ) {
+        val channelId = channelFor("pomodoro", soundEnabled, vibrateEnabled)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(title)
             .setContentText(message)

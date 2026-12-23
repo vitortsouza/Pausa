@@ -1,19 +1,22 @@
 package com.pausa.app.ui.pomodoro
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pausa.app.data.PomodoroConfig
 import com.pausa.app.data.PomodoroDataStore
 import com.pausa.app.data.PomodoroPhase
-import android.content.Context
 import com.pausa.app.data.PomodoroState
 import com.pausa.app.data.ReminderDao
+import com.pausa.app.data.SettingsDataStore
+import com.pausa.app.domain.PomodoroRules
 import com.pausa.app.platform.NotificationHelper
 import com.pausa.app.platform.PomodoroAlarm
 import com.pausa.app.platform.ReminderScheduler
 import com.pausa.app.platform.performPhaseAdvance
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +25,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class PomodoroUiState(
     val config: PomodoroConfig = PomodoroConfig(),
@@ -37,19 +39,27 @@ class PomodoroViewModel @Inject constructor(
     private val dao: ReminderDao,
     private val scheduler: ReminderScheduler,
     private val notifier: NotificationHelper,
+    private val settingsStore: SettingsDataStore,
 ) : ViewModel() {
 
     private val tickerMs = MutableStateFlow(System.currentTimeMillis())
 
+    // Cached in memory so the 1s ticker does not read DataStore every second.
+    @Volatile
+    private var latestState: PomodoroState? = null
+
     init {
+        viewModelScope.launch {
+            store.state.collect { latestState = it }
+        }
         viewModelScope.launch {
             while (true) {
                 delay(1_000L)
                 val now = System.currentTimeMillis()
                 tickerMs.value = now
-                val current = store.state.first()
-                if (current.running && current.endsAtMs in 1..now) {
-                    performPhaseAdvance(context, store, notifier, true, dao, scheduler)
+                val current = latestState
+                if (current != null && current.running && current.endsAtMs in 1..now) {
+                    performPhaseAdvance(context, store, notifier, true, settingsStore, dao, scheduler)
                 }
             }
         }
@@ -87,7 +97,16 @@ class PomodoroViewModel @Inject constructor(
 
     fun skipPhase() {
         viewModelScope.launch {
-            performPhaseAdvance(context, store, notifier, false, dao, scheduler)
+            performPhaseAdvance(
+                context = context,
+                store = store,
+                notifier = notifier,
+                notify = false,
+                settingsStore = settingsStore,
+                dao = dao,
+                scheduler = scheduler,
+                force = true,
+            )
         }
     }
 
@@ -110,20 +129,17 @@ class PomodoroViewModel @Inject constructor(
 
     fun applyPreset(focusMin: Int, shortMin: Int, longMin: Int) {
         viewModelScope.launch {
-            val cfg = PomodoroConfig(focusMin = focusMin, shortBreakMin = shortMin, longBreakMin = longMin)
+            val current = store.config.first()
+            val cfg = current.copy(
+                focusMin = focusMin,
+                shortBreakMin = shortMin,
+                longBreakMin = longMin,
+            )
             store.saveConfig(cfg)
             val st = store.state.first()
             if (!st.running) {
-                val durMs = durationFor(st.phase, cfg)
-                store.saveState(st.copy(leftMs = durMs))
+                store.saveState(st.copy(leftMs = PomodoroRules.durationMs(st.phase, cfg)))
             }
         }
     }
-
-    private fun durationFor(phase: PomodoroPhase, cfg: PomodoroConfig): Long = when (phase) {
-        PomodoroPhase.FOCUS -> cfg.focusMin * 60_000L
-        PomodoroPhase.SHORT -> cfg.shortBreakMin * 60_000L
-        PomodoroPhase.LONG -> cfg.longBreakMin * 60_000L
-    }
 }
-

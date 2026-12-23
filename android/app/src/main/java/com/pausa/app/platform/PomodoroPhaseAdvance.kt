@@ -1,43 +1,42 @@
 package com.pausa.app.platform
 
 import android.content.Context
-import com.pausa.app.data.PomodoroConfig
 import com.pausa.app.data.PomodoroDataStore
 import com.pausa.app.data.PomodoroPhase
 import com.pausa.app.data.PomodoroState
 import com.pausa.app.data.ReminderDao
-import com.pausa.app.platform.ReminderScheduler
-import com.pausa.app.platform.NotificationHelper
+import com.pausa.app.data.SettingsDataStore
+import com.pausa.app.domain.PomodoroRules
+import com.pausa.app.domain.QuietHours
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-private fun durationFor(phase: PomodoroPhase, cfg: PomodoroConfig): Long = when (phase) {
-    PomodoroPhase.FOCUS -> cfg.focusMin * 60_000L
-    PomodoroPhase.SHORT -> cfg.shortBreakMin * 60_000L
-    PomodoroPhase.LONG -> cfg.longBreakMin * 60_000L
-}
+/**
+ * Serializes phase advances triggered by both the alarm receiver and the in-app ticker.
+ * Without this lock both callers could read the same state and advance two phases at once.
+ */
+private val advanceMutex = Mutex()
 
 suspend fun performPhaseAdvance(
     context: Context,
     store: PomodoroDataStore,
     notifier: NotificationHelper,
     notify: Boolean,
+    settingsStore: SettingsDataStore,
     dao: ReminderDao? = null,
     scheduler: ReminderScheduler? = null,
-): PomodoroState {
+    force: Boolean = false,
+): PomodoroState = advanceMutex.withLock {
     val cfg = store.config.first()
     val st = store.state.first()
-
-    val (nextPhase, nextCycle) = when (st.phase) {
-        PomodoroPhase.FOCUS -> {
-            if (st.cycle >= cfg.cyclesUntilLong) PomodoroPhase.LONG to st.cycle
-            else PomodoroPhase.SHORT to st.cycle
-        }
-        PomodoroPhase.SHORT -> PomodoroPhase.FOCUS to (st.cycle + 1)
-        PomodoroPhase.LONG -> PomodoroPhase.FOCUS to 1
-    }
-
-    val nextLeft = durationFor(nextPhase, cfg)
     val now = System.currentTimeMillis()
+
+    // Another caller already advanced this phase (or the timer is not due yet).
+    if (!force && st.running && st.endsAtMs > now) return@withLock st
+
+    val (nextPhase, nextCycle) = PomodoroRules.next(st, cfg)
+    val nextLeft = PomodoroRules.durationMs(nextPhase, cfg)
     val nextEndsAt = if (st.running) now + nextLeft else 0L
 
     val newState = PomodoroState(
@@ -57,29 +56,34 @@ suspend fun performPhaseAdvance(
         PomodoroAlarm.cancel(context)
     }
 
-    if (notify) {
+    val settings = settingsStore.settings.first()
+    val quiet = QuietHours.isQuiet(
+        epochMs = now,
+        enabled = settings.quietEnabled,
+        fromHour = settings.quietFromHour,
+        untilHour = settings.quietUntilHour,
+    )
+
+    if (notify && !quiet) {
         notifier.showPomodoroPhaseAlert(
             title = "Pomodoro: ${nextPhase.label}",
             message = if (nextPhase == PomodoroPhase.FOCUS) "Hora de focar!" else "Hora de descansar!",
+            soundEnabled = settings.soundEnabled,
+            vibrateEnabled = settings.vibrateEnabled,
         )
     }
 
-    if ((nextPhase == PomodoroPhase.SHORT || nextPhase == PomodoroPhase.LONG) && dao != null && scheduler != null) {
-        listOf("eyes", "stretch").forEach { id ->
-            val r = dao.getById(id) ?: return@forEach
-            if (r.enabled) {
-                val nextAt = scheduler.schedule(r)
-                dao.update(r.copy(nextTriggerAt = nextAt))
+    val isBreak = nextPhase == PomodoroPhase.SHORT || nextPhase == PomodoroPhase.LONG
+    if (isBreak && !settings.allPaused && dao != null && scheduler != null) {
+        (if (nextPhase == PomodoroPhase.LONG) listOf("eyes", "stretch", "water") else listOf("eyes", "stretch"))
+            .forEach { id ->
+                val r = dao.getById(id) ?: return@forEach
+                if (r.enabled) {
+                    val nextAt = scheduler.schedule(r)
+                    dao.update(r.copy(nextTriggerAt = nextAt))
+                }
             }
-        }
-        if (nextPhase == PomodoroPhase.LONG) {
-            val r = dao.getById("water")
-            if (r != null && r.enabled) {
-                val nextAt = scheduler.schedule(r)
-                dao.update(r.copy(nextTriggerAt = nextAt))
-            }
-        }
     }
 
-    return newState
+    newState
 }
